@@ -2,7 +2,7 @@
 // Usage: npm run eval -w helpdesk   (about 40 model calls, throttled for the free tier)
 import { readFileSync, writeFileSync } from "node:fs";
 import { sql } from "@ai/core/db";
-import { BusyError, CHAT_MODEL, EMBED_MODEL } from "@ai/core/gemini";
+import { BusyError, EMBED_MODEL } from "@ai/core/gemini";
 import { answerQuestion, type Answer, type Audience } from "../lib/answer.ts";
 
 type Case = { q: string; audience: Audience; expect: string[] | "abstain"; acceptAbstain?: boolean; note?: string };
@@ -52,12 +52,12 @@ const pct = (n: number, d: number) => `${n}/${d} (${Math.round((100 * n) / d)}%)
 const cp = answerable.filter((r) => r.citePrecision !== null);
 const summary = {
   date: new Date().toISOString().slice(0, 10),
-  model: CHAT_MODEL,
+  model: [...new Set(rows.map((r) => r.a.model).filter(Boolean))].join(" and ") || "none (every answer refused before the model)",
   embeddings: EMBED_MODEL,
   overall: pct(rows.filter((r) => r.pass).length, rows.length),
   answeredWithCorrectClause: pct(answerable.filter((r) => r.pass).length, answerable.length),
   refusedWhenNotInDocs: pct(refusals.filter((r) => r.pass).length, refusals.length),
-  retrievalRecallAt6: pct(answerable.filter((r) => r.retrievalHit).length, answerable.length),
+  retrievalRecallAt8: pct(answerable.filter((r) => r.retrievalHit).length, answerable.length),
   citationPrecision: cp.length ? `${Math.round((100 * cp.reduce((s, r) => s + (r.citePrecision ?? 0), 0)) / cp.length)}%` : "n/a",
 };
 console.log(summary);
@@ -72,7 +72,7 @@ const md = [
   `| Overall pass rate | ${summary.overall} |`,
   `| Answered and cited a correct clause | ${summary.answeredWithCorrectClause} |`,
   `| Refused when the answer isn't in the documents | ${summary.refusedWhenNotInDocs} |`,
-  `| Correct clause in the top 6 retrieved | ${summary.retrievalRecallAt6} |`,
+  `| Correct clause in the top 8 retrieved | ${summary.retrievalRecallAt8} |`,
   `| Citations that point to an expected clause | ${summary.citationPrecision} |`,
   ``,
   `| | Question | As | Expected | Got |`,

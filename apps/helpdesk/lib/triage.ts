@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { sql, vec } from "@ai/core/db";
-import { embed, generateJson, CHAT_MODEL } from "@ai/core/gemini";
+import { embed, generateJsonWithModel } from "@ai/core/gemini";
 
 // Response times from the Maintenance and Emergencies Policy, section 4. Kept in code so deadlines never depend on the model.
 export const RESPONSE_HOURS = { emergency: 4, urgent: 24, routine: 24 * 7 } as const;
@@ -59,7 +59,7 @@ export async function triage(ws: string, title: string, description: string): Pr
       where c.ws = ${ws} and c.doc_id = 'maintenance' and c.clause in ('2', '3', '4')
     ) s`;
   const sources = hits.map((h) => `<source id="${h.id}">\n${h.doc_title}, section ${h.clause}: ${h.heading}\n${h.body}\n</source>`).join("\n\n");
-  const raw = await generateJson({
+  const { value: raw, model } = await generateJsonWithModel({
     system: SYSTEM,
     contents: [{ role: "user", parts: [{ text: `${sources}\n\n<request>\nTitle: ${title}\n${description}\n</request>` }] }],
     responseSchema: SCHEMA,
@@ -71,5 +71,5 @@ export async function triage(ws: string, title: string, description: string): Pr
     const h = byId.get(c.source_id);
     return h && norm(h.body).includes(norm(c.quote)) ? [{ id: h.id, doc_id: h.doc_id, doc_title: h.doc_title, clause: h.clause, quote: c.quote }] : [];
   });
-  return { ...out, citations, model: CHAT_MODEL, ms: Date.now() - t0 };
+  return { ...out, citations, model, ms: Date.now() - t0 };
 }

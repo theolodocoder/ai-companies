@@ -15,7 +15,7 @@ Each app has a README with what it does, how the AI part works, and its checks.
 
 - Next.js 16, React 19, TypeScript, plain CSS per app
 - Postgres on Supabase, with pgvector for retrieval
-- Google Gemini through the free tier of Google AI Studio (`gemini-2.5-flash` for answers and tools, `gemini-embedding-001` for embeddings). One free key covers chat, tool calling, PDF and image reading, and embeddings.
+- Google Gemini through the free tier of Google AI Studio (`gemini-3.8-flash` for answers and tools, `gemini-embedding-001` for embeddings). One free key covers chat, tool calling, PDF and image reading, and embeddings.
 - Model Context Protocol TypeScript SDK (Streamable HTTP and stdio)
 - Vercel for hosting
 

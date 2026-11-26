@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { sql } from "@ai/core/db";
 import { BusyError, CHAT_MODEL, generate, type Content, type FunctionDeclaration } from "@ai/core/gemini";
-import { ACCESSORIALS, price, type Accessorial } from "./rates";
-import { executeAction, type ActionKind } from "./execute";
+import { ACCESSORIALS, price, type Accessorial } from "./rates.ts";
+import { executeAction, type ActionKind } from "./execute.ts";
 
 /** One visible step of a run: what the agent did and what came back. */
 export type Step =
@@ -21,7 +21,9 @@ const SYSTEM = (today: string) => `You are the operations assistant at Kestrel F
 How to work:
 1. Get the facts with tools first. Never invent shipment details, times, people, prices or fees. Only state what a tool returned.
 2. Read the matching policy with get_policy before answering about claims, appointment changes, address changes, temperature alarms, quotes, proof of delivery, or anyone who isn't the shipper.
-3. Propose changes with the propose_ tools: shipment updates (delivery window, delivery contact, internal note only), claims, and quotes. Price quotes only with estimate_quote or propose_quote, never yourself.
+3. Propose changes with the propose_ tools: shipment updates (delivery window, delivery contact, internal note only), claims, and quotes.
+   For a quote request, call propose_quote so the quote is recorded and approved (estimate_quote is only for comparing options). Never price anything yourself.
+   For damage, shortage, loss or temperature problems on a delivered load, call propose_claim as well as replying.
 4. Finish by calling draft_reply exactly once.
 
 The reply: plain, warm and short (under 140 words), signed "Kestrel Ops". Give exact times with the day, the PRO number, prices exactly as the tool returned them, and the next step. Don't promise what a policy doesn't allow. If a change or a quote still needs a person to approve it, say we're confirming it, not that it's done.
@@ -210,9 +212,11 @@ export async function runAgent(ws: string, convId: number, trigger: "manual" | "
   const contents: Content[] = [{ role: "user", parts: [{ text: `Email thread: "${conv.subject}"\nSender: ${conv.from_name} <${conv.from_email}>\n\n<thread>\n${thread}\n</thread>\n\nHandle the latest message from the sender.` }] }];
 
   let replied = false;
+  let model: string | undefined;
   try {
     for (let turn = 0; turn < MAX_TURNS && !replied; turn++) {
-      const r = await generate({ system: SYSTEM(fmt(new Date())), contents, tools: TOOLS(topics), temperature: 0.2 });
+      const r = await generate({ system: SYSTEM(new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" })), contents, tools: TOOLS(topics), temperature: 0.2, model });
+      model = r.model;
       if (!r.calls.length) {
         contents.push({ role: "model", parts: r.parts.length ? r.parts : [{ text: r.text || "(no output)" }] });
         contents.push({ role: "user", parts: [{ text: "Finish by calling draft_reply." }] });
@@ -233,7 +237,7 @@ export async function runAgent(ws: string, convId: number, trigger: "manual" | "
     }
     if (!replied) push({ type: "note", text: "The agent stopped without drafting a reply. Handle this one by hand." });
     const [{ n }] = await sql`select count(*)::int as n from kestrel.actions where ws = ${ws} and run_id = ${c.runId} and status = 'pending'`;
-    await sql`update kestrel.runs set status = 'done', finished_at = now(), ms = ${Date.now() - t0}, steps = ${sql.json(steps as never)} where id = ${c.runId}`;
+    await sql`update kestrel.runs set status = 'done', finished_at = now(), ms = ${Date.now() - t0}, steps = ${sql.json(steps as never)}, model = ${model ?? CHAT_MODEL} where id = ${c.runId}`;
     await sql`update kestrel.conversations set status = case when ${n} > 0 then 'needs_approval' when status = 'done' then 'done' else 'open' end where ws = ${ws} and id = ${convId}`;
     await audit(c, "run_finished", n ? `Agent finished, ${n} action${n > 1 ? "s" : ""} waiting for approval` : "Agent finished", { ms: Date.now() - t0 });
   } catch (e) {

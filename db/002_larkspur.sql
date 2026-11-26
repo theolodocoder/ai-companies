@@ -145,13 +145,14 @@ language sql stable as $$
     select a.id, row_number() over (order by a.embedding <=> q_embedding) as r
     from allowed a order by a.embedding <=> q_embedding limit 20
   ),
-  -- OR the query terms: natural questions rarely contain every word of a clause.
+  -- OR the query terms: natural questions rarely contain every word of a clause. Weighted at 30% in the fusion
+  -- because common words ("fee", "cost") match many clauses; measured on the eval set, full weight lowered recall.
   keyword as (
     select a.id, row_number() over (order by ts_rank_cd(a.tsv, to_tsquery('english', replace(plainto_tsquery('english', q_text)::text, '&', '|'))) desc) as r
     from allowed a where a.tsv @@ to_tsquery('english', replace(plainto_tsquery('english', q_text)::text, '&', '|')) limit 20
   ),
   fused as (
-    select coalesce(s.id, kw.id) as id, coalesce(1.0 / (60 + s.r), 0) + coalesce(1.0 / (60 + kw.r), 0) as score
+    select coalesce(s.id, kw.id) as id, coalesce(1.0 / (60 + s.r), 0) + coalesce(0.3 / (60 + kw.r), 0) as score
     from semantic s full outer join keyword kw on kw.id = s.id
   )
   select a.id, a.doc_id, a.doc_title, a.clause, a.heading, a.body, 1 - (a.embedding <=> q_embedding) as similarity, f.score

@@ -37,10 +37,21 @@ Switch between the three accounts from the menu at the bottom left.
 
 ## Measured quality
 
-The test set in `evals/cases.json` has 40 questions with the expected policy sections, including 8 the assistant must refuse (things not in any document, an owner-only question asked by a resident, and a prompt injection). `npm run eval -w helpdesk` runs them through the real pipeline and writes `evals/RESULTS.md`. The latest result is shown on the Answer quality page.
+The test set in `evals/cases.json` has 40 questions with the expected policy sections, including 8 the assistant must refuse (things not in any document, an owner-only question asked by a resident, and a prompt injection). `npm run eval -w helpdesk` runs them through the real pipeline and writes `evals/RESULTS.md`.
+
+Latest run (2026-11-26, `gemini-3.1-flash-lite` answering because the main model was overloaded, `gemini-embedding-001` for retrieval):
+
+| | |
+| --- | --- |
+| Overall | 37/40 (93%) |
+| Answered and cited a correct clause | 30/32 (94%) |
+| Refused when the answer isn't in the documents | 7/8 (88%) |
+| Correct clause among the 8 sources the model sees | 31/32 (97%) |
+
+The first run scored 33/40. The misses were retrieval, not the model: the right clause wasn't reaching it, so it refused. `scripts/check-retrieval.ts` showed the keyword half of the hybrid search was pulling in clauses that share common words ("fee", "cost"). Weighting keyword matches at 30% and passing 8 sources raised retrieval from 27/32 to 31/32. The 3 remaining failures are listed in `evals/RESULTS.md`.
 
 ## Stack
 
-Next.js 16 (App Router, server actions), TypeScript, Postgres with pgvector (Supabase in production), Gemini on the free tier (`gemini-2.5-flash` and `gemini-embedding-001`), zod, lucide icons. Each visitor gets a private copy of the sample data, and AI calls are rate limited per visitor and per day.
+Next.js 16 (App Router, server actions), TypeScript, Postgres with pgvector (Supabase in production), Gemini on the free tier (`gemini-3.8-flash` and `gemini-embedding-001`), zod, lucide icons. Each visitor gets a private copy of the sample data, and AI calls are rate limited per visitor and per day.
 
 Sample data only. Portfolio project by Promise Okafor.

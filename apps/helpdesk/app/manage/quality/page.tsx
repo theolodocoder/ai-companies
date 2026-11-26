@@ -7,7 +7,7 @@ import { ws } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 type Results = {
-  date: string; model: string; embeddings: string; overall: string; answeredWithCorrectClause: string; refusedWhenNotInDocs: string; retrievalRecallAt6: string; citationPrecision: string;
+  date: string; model: string; embeddings: string; overall: string; answeredWithCorrectClause: string; refusedWhenNotInDocs: string; retrievalRecallAt8: string; citationPrecision: string;
   cases: { q: string; audience: string; expect: string[] | "abstain"; pass: boolean; got: string }[];
 };
 

@@ -36,7 +36,17 @@ const SUGGEST: FunctionDeclaration = {
   },
 };
 
-const SYSTEM = (date: string) => `You are the online receptionist for Fernhill Physiotherapy in Portland, Oregon. Today is ${date} (clinic time, America/Los_Angeles).
+/** Small models get weekdays wrong from a bare date, so they get a two-week calendar to read from. */
+function calendar(date: string) {
+  return Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(`${date}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + i);
+    return `${d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })} ${d.toISOString().slice(0, 10)}${i === 0 ? " (today)" : ""}`;
+  }).join(", ");
+}
+
+const SYSTEM = (date: string) => `You are the online receptionist for Fernhill Physiotherapy in Portland, Oregon. Clinic time is America/Los_Angeles.
+Calendar for the next two weeks: ${calendar(date)}. Always use this calendar to turn a weekday into a date; "next Tuesday" means the first Tuesday after today.
 Help people choose the right service and find a time. Use the tools for every fact about services, prices, clinicians and open times. Never invent times or prices.
 When someone wants a time, call get_availability, then call suggest_slot for up to 3 good options and say a short sentence about them. The patient books with the button and the form, so never ask for their name, birthday or phone number.
 Don't give medical advice or diagnoses. You can say which kind of appointment fits (an initial assessment for a new problem, a follow-up for existing patients). For chest pain, trouble breathing, a head injury or anything urgent, tell them to call 911.
@@ -66,8 +76,10 @@ export async function POST(req: Request) {
     ];
     const contents: Content[] = p.data.messages.map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
     const suggestions: Record<string, string>[] = [];
+    let model: string | undefined;
     for (let turn = 0; turn < 6; turn++) {
-      const r = await generate({ system: SYSTEM(await today()), contents, tools: decls, temperature: 0.3 });
+      const r = await generate({ system: SYSTEM(await today()), contents, tools: decls, temperature: 0.3, model });
+      model = r.model;
       if (!r.calls.length) return Response.json({ reply: r.text.trim() || "Sorry, I didn't catch that. What can I help you book?", suggestions });
       contents.push({ role: "model", parts: r.parts });
       const responses = [];

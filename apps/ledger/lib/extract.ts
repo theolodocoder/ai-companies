@@ -1,4 +1,4 @@
-import { CHAT_MODEL, generateJson } from "@ai/core/gemini";
+import { generateJsonWithModel } from "@ai/core/gemini";
 import { CATEGORIES, Extracted, FIELDS, validate, type FieldKey, type Issue } from "./schema.ts";
 
 const SYSTEM = `You extract data from invoices and receipts for an accounting firm. The client is Greenleaf Family Dental, a dental practice.
@@ -47,7 +47,7 @@ export type Extraction = { data: Extracted; confidence: Partial<Record<FieldKey,
 
 export async function extract(bytes: Buffer, mime: string): Promise<Extraction> {
   const t0 = Date.now();
-  const raw = await generateJson<Record<string, unknown>>({
+  const { value: raw, model } = await generateJsonWithModel<Record<string, unknown>>({
     system: SYSTEM,
     contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: bytes.toString("base64") } }, { text: "Extract this document." }] }],
     responseSchema: SCHEMA,
@@ -57,5 +57,5 @@ export async function extract(bytes: Buffer, mime: string): Promise<Extraction> 
   // Schema check: anything that doesn't match is rejected here, before it reaches the books.
   const data = Extracted.parse({ ...rest, currency: typeof rest.currency === "string" ? rest.currency.toUpperCase() : rest.currency });
   const conf = Object.fromEntries(Object.entries(confidence).filter(([, v]) => typeof v === "number").map(([k, v]) => [k, Math.max(0, Math.min(1, v))]));
-  return { data, confidence: conf, issues: validate(data, conf), model: CHAT_MODEL, ms: Date.now() - t0 };
+  return { data, confidence: conf, issues: validate(data, conf), model, ms: Date.now() - t0 };
 }
