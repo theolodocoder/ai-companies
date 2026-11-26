@@ -3,7 +3,6 @@ import { PERSONA, PORTAL_CLIENT, clients as getClients, role as getRole, ws as g
 import { AccountMenu } from "./account-menu";
 import { ClientPicker } from "./client-picker";
 import { Nav, type NavItem } from "./nav";
-import { ResetButton } from "./reset-button";
 
 export const Mark = ({ size = 30 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
@@ -62,8 +61,6 @@ export async function Shell({ title, client, actions, children }: { title: React
         {picker}
         <Nav items={items} />
         <div className="side-foot">
-          <p className="fiction">Tallyhouse Accounting is a fictional company. Portfolio project by Promise Okafor, with sample data.</p>
-          {r === "firm" && <ResetButton />}
           <AccountMenu current={r} people={(Object.keys(PERSONA) as Role[]).map((k) => ({ role: k, ...PERSONA[k] }))} />
         </div>
       </aside>

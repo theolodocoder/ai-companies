@@ -66,7 +66,6 @@ export async function Shell({ title, actions, children, flush }: { title: React.
           </span>
         </div>
         <Nav items={nav.items} />
-        <p className="fiction">Larkspur Row Residential is a fictional company. Portfolio project by Promise Okafor, with sample data.</p>
         <AccountMenu current={r} people={(Object.keys(PERSONA) as Role[]).map((k) => ({ role: k, ...PERSONA[k] }))} />
       </aside>
       <div className="main">

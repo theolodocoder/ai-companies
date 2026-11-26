@@ -28,7 +28,6 @@ export default async function Book() {
         </div>
       </header>
       <BookPage services={services as never} clinicians={clinicians as never} today={await today()} />
-      <p className="muted small" style={{ textAlign: "center", padding: "0 16px 24px" }}>Fernhill Physiotherapy is a fictional clinic. Portfolio project by Promise Okafor, with sample data.</p>
     </div>
   );
 }

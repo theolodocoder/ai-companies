@@ -1,7 +1,6 @@
 import { sql } from "@ai/core/db";
 import { STAFF, ws as getWs } from "@/lib/session";
 import { Nav } from "./nav";
-import { ResetButton } from "./reset-button";
 
 export const Fern = ({ size = 30 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
@@ -38,8 +37,6 @@ export async function Shell({ title, actions, children }: { title: React.ReactNo
           ]}
         />
         <div className="side-foot">
-          <p className="fiction">Fernhill Physiotherapy is a fictional clinic. Portfolio project by Promise Okafor, with sample data.</p>
-          <ResetButton />
           <div className="acct">
             <div className="acct-btn" style={{ cursor: "default" }}>
               <span className="av" style={{ background: "var(--steel-2)", color: "var(--blush)" }}>AL</span>
