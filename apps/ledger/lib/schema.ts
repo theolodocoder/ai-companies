@@ -2,7 +2,13 @@ import { z } from "zod";
 
 // Shared by the server (after extraction) and the browser (while a reviewer edits).
 
-export const CATEGORIES = ["Clinical supplies", "Office supplies", "Software", "Repairs and maintenance", "Professional services", "Meals", "Travel", "Utilities", "Equipment", "Other"] as const;
+export const CATEGORIES = ["Clinical supplies", "Office supplies", "Software", "Repairs and maintenance", "Professional services", "Meals", "Travel", "Utilities", "Equipment", "Rent", "Ingredients and packaging", "Printing", "Marketing", "Other"] as const;
+export type Category = (typeof CATEGORIES)[number];
+/** Ledger account codes each category posts to (shared chart of accounts). */
+export const ACCOUNT: Record<Category, string> = {
+  "Clinical supplies": "5010", "Ingredients and packaging": "5020", "Office supplies": "6110", Software: "6120", Printing: "6130", "Repairs and maintenance": "6210",
+  "Professional services": "6310", Marketing: "6410", Meals: "6510", Travel: "6520", Utilities: "6610", Rent: "6710", Equipment: "1510", Other: "6990",
+};
 export const CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "NGN", "JPY", "CHF", "MXN"] as const;
 
 const money = z.number().finite().nullable();
@@ -26,7 +32,7 @@ export const Extracted = z.object({
 });
 export type Extracted = z.infer<typeof Extracted>;
 export type FieldKey = Exclude<keyof Extracted, "line_items"> | "line_items";
-export type Issue = { field: FieldKey; message: string; kind: "check" | "confidence" | "missing" };
+export type Issue = { field: FieldKey; message: string; kind: "check" | "confidence" | "missing" | "duplicate" };
 
 export const FIELDS: { key: Exclude<FieldKey, "line_items">; label: string; type: "text" | "date" | "money" | "select" }[] = [
   { key: "vendor_name", label: "Vendor", type: "text" },
@@ -56,7 +62,7 @@ const fmt = (n: number, cur: string | null) => {
 };
 
 /** Business rules a bookkeeper would check by hand. Returns every problem found. */
-export function validate(d: Extracted, confidence: Partial<Record<FieldKey, number>> = {}, today = new Date()): Issue[] {
+export function validate(d: Extracted, confidence: Partial<Record<FieldKey, number>> = {}, today = new Date(), minConfidence = MIN_CONFIDENCE): Issue[] {
   const issues: Issue[] = [];
   const add = (field: FieldKey, message: string, kind: Issue["kind"] = "check") => issues.push({ field, message, kind });
 
@@ -95,7 +101,7 @@ export function validate(d: Extracted, confidence: Partial<Record<FieldKey, numb
   }
 
   for (const [field, c] of Object.entries(confidence) as [FieldKey, number][]) {
-    if (c < MIN_CONFIDENCE && !issues.some((x) => x.field === field)) add(field, `Hard to read (${Math.round(c * 100)}% sure)`, "confidence");
+    if (c < minConfidence && !issues.some((x) => x.field === field)) add(field, `Hard to read (${Math.round(c * 100)}% sure)`, "confidence");
   }
   return issues;
 }

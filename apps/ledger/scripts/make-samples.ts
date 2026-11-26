@@ -1,7 +1,9 @@
 // Renders the fictional sample invoices and receipts in public/samples with headless Chrome.
-// Usage: node scripts/make-samples.mjs   (macOS: uses Google Chrome and sips)
+// Usage: node scripts/make-samples.ts   (macOS: uses Google Chrome and sips)
+// Renders the headline samples in public/samples and the booked history in samples/history.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { CLIENTS, HISTORY, totals } from "../lib/history.ts";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const out = new URL("../public/samples/", import.meta.url).pathname;
@@ -9,11 +11,11 @@ const tmp = new URL("../.samples-tmp/", import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 mkdirSync(tmp, { recursive: true });
 
-const money = (n, cur = "$") => `${cur}${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const BILL_TO = `<b>Greenleaf Family Dental</b><br>Attn: Accounts Payable<br>1180 Alder Street, Suite 200<br>Portland, OR 97205`;
+const money = (n: number, cur = "$") => `${cur}${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+let BILL_TO = `<b>Greenleaf Family Dental</b><br>Attn: Accounts Payable<br>1180 Alder Street, Suite 200<br>Portland, OR 97205`;
 
-function invoice({ vendor, vendorLines, accent, number, date, due, terms, lines, taxLabel, taxRate, printedSubtotal, cur = "$", footer = "", font = "Helvetica, Arial, sans-serif", dateLabel = "Invoice date", extraStyle = "" }) {
-  const sub = lines.reduce((s, l) => s + l[1] * l[2], 0);
+function invoice({ stamp = "",  vendor, vendorLines, accent, number, date, due, terms, lines, taxLabel, taxRate, printedSubtotal, cur = "$", footer = "", font = "Helvetica, Arial, sans-serif", dateLabel = "Invoice date", extraStyle = "" }: any) {
+  const sub = lines.reduce((s: number, l: [string, number, number]) => s + l[1] * l[2], 0);
   const shownSub = printedSubtotal ?? sub;
   const tax = Math.round(shownSub * taxRate * 100) / 100;
   const total = shownSub + tax;
@@ -40,15 +42,15 @@ function invoice({ vendor, vendorLines, accent, number, date, due, terms, lines,
   <div><h1>INVOICE</h1><div class="meta">Invoice no. <b>${number}</b><br>${dateLabel}: ${date}${due ? `<br>Due date: ${due}` : ""}${terms ? `<br>Terms: ${terms}` : ""}</div></div></div>
   <div class="row"><div><div class="lbl">Bill to</div>${BILL_TO}</div></div>
   <table><tr><th>Description</th><th class="r">Qty</th><th class="r">Unit price</th><th class="r">Amount</th></tr>
-  ${lines.map(([d, q, p]) => `<tr><td>${d}</td><td class="r">${q}</td><td class="r">${money(p, cur)}</td><td class="r">${money(q * p, cur)}</td></tr>`).join("")}
+  ${lines.map(([d, q, p]: [string, number, number]) => `<tr><td>${d}</td><td class="r">${q}</td><td class="r">${money(p, cur)}</td><td class="r">${money(q * p, cur)}</td></tr>`).join("")}
   </table>
   <div class="tot"><div><span>Subtotal</span><span>${money(shownSub, cur)}</span></div>
   <div><span>${taxLabel}</span><span>${money(tax, cur)}</span></div>
   <div class="g"><span>Total due</span><span>${money(total, cur)}</span></div></div>
-  <div class="foot">${footer}</div></body></html>`;
+  <div class="foot">${footer}</div>${stamp ? `<div style="position:fixed;top:230px;right:70px;transform:rotate(-12deg);border:4px solid #b91c1c;color:#b91c1c;font:700 30px Helvetica;padding:6px 16px;opacity:.75">${stamp}</div>` : ""}</body></html>`;
 }
 
-function receipt({ title, lines, extra, width = 330, tilt = 0, faded = false }) {
+function receipt({ title, lines, extra, width = 330, tilt = 0, faded = false }: any) {
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   html, body { margin: 0; background: #6f6a63; }
   .wrap { padding: 40px; display: flex; justify-content: center; }
@@ -58,7 +60,7 @@ function receipt({ title, lines, extra, width = 330, tilt = 0, faded = false }) 
   </style></head><body><div class="wrap"><div class="r">${title}<hr>${lines}<hr>${extra}</div></div></body></html>`;
 }
 
-const docs = [
+const docs: any[] = [
   {
     file: "brightline-office-supply-INV-20931.pdf",
     html: invoice({
@@ -109,7 +111,7 @@ const docs = [
     html: receipt({
       tilt: -2,
       title: `<div class="c b" style="font-size:17px">HARBOR STREET CAFE</div><div class="c">312 NW Harbor St, Portland OR<br>(503) 555-0123</div><div class="c" style="margin-top:6px">11/20/2026 12:41 PM<br>Server: Alyssa  Table 9  Guests 4</div>`,
-      lines: [["2 Turkey club", 29.0], ["1 Harvest salad", 13.5], ["1 Soup of the day", 8.75], ["4 Iced tea", 14.0], ["1 Lemon tart", 6.5]].map(([d, p]) => `<div class="l"><span>${d}</span><span>${p.toFixed(2)}</span></div>`).join(""),
+      lines: [["2 Turkey club", 29.0], ["1 Harvest salad", 13.5], ["1 Soup of the day", 8.75], ["4 Iced tea", 14.0], ["1 Lemon tart", 6.5]].map(([d, p]) => `<div class="l"><span>${d}</span><span>${Number(p).toFixed(2)}</span></div>`).join(""),
       extra: `<div class="l"><span>Subtotal</span><span>71.75</span></div><div class="l"><span>Tax</span><span>0.00</span></div><div class="l"><span>Tip</span><span>13.00</span></div><div class="l b" style="font-size:16px"><span>TOTAL</span><span>84.75</span></div><div class="l"><span>VISA ****4417</span><span>84.75</span></div><div class="c" style="margin-top:10px">Thank you! Team lunch</div>`,
     }),
   },
@@ -136,10 +138,36 @@ const docs = [
   },
 ];
 
+const fmtDate = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+// The duplicate: Coastline re-sends an invoice that was already booked.
+const dupe = HISTORY.find((h) => h.number === "CDS-55021")!;
+docs.push({
+  file: "coastline-dental-supply-CDS-55021-resent.pdf",
+  html: invoice({ vendor: "COASTLINE DENTAL SUPPLY", accent: "#444", vendorLines: `${dupe.vendorLines}<br>Phone (503) 555-0190`, number: dupe.number, date: fmtDate(dupe.date), due: fmtDate(dupe.due!), terms: "Net 30", lines: dupe.lines, taxLabel: "Tax", taxRate: 0, footer: "Second notice. Please remit.", stamp: "COPY" }),
+});
+
+const out2 = new URL("../samples/history/", import.meta.url).pathname;
+mkdirSync(out2, { recursive: true });
+for (const h of HISTORY) {
+  const c = CLIENTS[h.client];
+  BILL_TO = `<b>${c.name}</b><br>Attn: Accounts Payable<br>${c.billTo}`;
+  const t = totals(h);
+  const html =
+    h.type === "invoice"
+      ? invoice({ vendor: h.vendor, accent: h.accent, vendorLines: h.vendorLines, number: h.number, date: fmtDate(h.date), due: h.due ? fmtDate(h.due) : "", terms: h.due ? "" : "Paid at booking", lines: h.lines, taxLabel: h.taxRate ? `Sales tax (${(h.taxRate * 100).toFixed(2).replace(/\.?0+$/, "")}%)` : "Tax", taxRate: h.taxRate, footer: h.paid === "Unpaid" ? "Please remit by the due date. Thank you for your business." : `Paid by ${h.paid}. Thank you for your business.` })
+      : receipt({
+          tilt: (h.file.length % 5) - 2,
+          title: `<div class="c b" style="font-size:16px">${h.vendor.toUpperCase()}</div><div class="c">${h.vendorLines}</div><div class="c">${new Date(`${h.date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC" })}</div>`,
+          lines: h.lines.map((l) => `<div class="l"><span>${l[0]}</span><span>${l[2].toFixed(2)}</span></div>`).join(""),
+          extra: `<div class="l"><span>Subtotal</span><span>${t.subtotal.toFixed(2)}</span></div><div class="l"><span>Tip</span><span>${(h.tip ?? 0).toFixed(2)}</span></div><div class="l b"><span>TOTAL</span><span>${t.total.toFixed(2)}</span></div><div class="c">${h.paid.toUpperCase()}</div>`,
+        });
+  docs.push({ file: h.file, html, dir: out2, width: 480, height: 470 });
+}
+
 for (const d of docs) {
   const html = `${tmp}${d.file}.html`;
   writeFileSync(html, d.html);
-  const target = `${out}${d.file}`;
+  const target = `${d.dir ?? out}${d.file}`;
   if (d.file.endsWith(".pdf")) {
     execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--no-pdf-header-footer", `--print-to-pdf=${target}`, `file://${html}`], { stdio: "ignore" });
   } else {

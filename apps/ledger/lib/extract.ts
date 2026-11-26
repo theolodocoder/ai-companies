@@ -1,5 +1,5 @@
 import { CHAT_MODEL, generateJson } from "@ai/core/gemini";
-import { CATEGORIES, Extracted, FIELDS, validate, type FieldKey, type Issue } from "./schema";
+import { CATEGORIES, Extracted, FIELDS, validate, type FieldKey, type Issue } from "./schema.ts";
 
 const SYSTEM = `You extract data from invoices and receipts for an accounting firm. The client is Greenleaf Family Dental, a dental practice.
 

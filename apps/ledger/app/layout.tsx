@@ -5,8 +5,8 @@ import "./globals.css";
 const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "Documents | Tallyhouse Accounting",
-  description: "Upload invoices and receipts, get checked line-by-line data, review anything uncertain, and export to CSV.",
+  title: { default: "Tallyhouse Accounting", template: "%s | Tallyhouse" },
+  description: "Bills and receipts read by AI, checked like a bookkeeper would, matched to the bank feed and exported to QuickBooks.",
   icons: { icon: "/icon.svg" },
 };
 

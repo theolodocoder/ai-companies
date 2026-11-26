@@ -3,9 +3,20 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 4312", "build": "next build", "start": "next start", "typecheck": "tsc -p .",
-    "test": "node scripts/check-rules.ts",
-    "seed": "node --env-file-if-exists=../../.env.local scripts/seed-template.ts"
+    "dev": "next dev -p 4312",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc -p .",
+    "test": "node scripts/check-rules.ts && node --env-file-if-exists=../../.env.local scripts/check-pipeline.ts",
+    "seed": "node --env-file-if-exists=../../.env.local scripts/seed-template.ts",
+    "samples": "node scripts/make-samples.ts"
   },
-  "dependencies": { "@ai/core": "*", "next": "16.4.6", "react": "19.3.1", "react-dom": "19.3.1", "zod": "4.6.7" }
+  "dependencies": {
+    "@ai/core": "*",
+    "lucide-react": "^1.81.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  }
 }
