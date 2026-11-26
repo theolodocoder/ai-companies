@@ -1,30 +1,40 @@
-# Kestrel Freight Lines: ops agent with human approval
+# Kestrel Freight Lines: AI ops inbox and customer portal
 
-Kestrel is a fictional trucking company. Its ops inbox gets the usual customer emails: where's my load, move my delivery, send the proof of delivery, what happened with this temperature alarm. Here an AI agent reads each email, looks things up with tools, and drafts both the reply and any record change. A dispatcher approves, edits or rejects each one. Nothing is sent and no record changes without a person, and every step lands in an audit log.
+Kestrel is a fictional trucking company. This app is the software its ops team and customers use: a shared inbox where an AI agent prepares the work, a load board, tracking, appointments, claims, quotes, and a customer portal. Switch between the dispatcher (Jordan Kim) and a customer (Dana Whitfield at Brightwell Home Goods) from the menu at the bottom left.
 
-## How the agent works
+## What it does
 
-`lib/agent.ts` runs a tool-calling loop on Gemini (free tier), up to 8 turns:
+**Ops console**
+- **Inbox**: email threads with reply-time targets, views for open, needs approval, mine and done. Each thread shows the agent's work step by step, what it wants to do, and the load and customer next to it.
+- **Loads, tracking board, appointments**: every load with its tracking timeline, at-risk loads, deliveries without an appointment, upcoming pickups. Dispatchers add tracking updates (in transit, delay with new ETA, exception, delivered with the POD signer).
+- **Customers**: on-time rate, revenue, open emails, claims and quotes per account.
+- **Claims and quotes**: the claim and quote pipeline, with a rate calculator that uses the same rate table as the agent.
+- **Agent and policies**: what the agent may do on its own (per action), auto-drafting on arrival, the reply-time target, and the policies the agent reads before it answers. Ops edits the policies in plain text.
+- **Email intake**: an inbound webhook for Postmark, Mailgun or SendGrid, and a test inbox.
+- **Audit log**: every agent step, approval, change and setting, with who did it.
 
-| Tool | Kind |
+**Customer portal**: track shipments, open the signed proof of delivery, send requests, and request quotes. Requests land in the ops inbox and the agent drafts the answer straight away.
+
+## The agent
+
+`lib/agent.ts` is a tool-calling loop on Gemini (free tier), up to 8 turns per thread:
+
+| Tool | What it does |
 | --- | --- |
-| `find_customer` | read: the account for the sender's email address |
-| `list_shipments`, `get_shipment`, `check_eta` | read: shipments, tracking events, ETA against the agreed window |
-| `get_policy` | read: claims, appointment changes, address changes, temperature alarms, quotes, privacy |
-| `propose_shipment_update` | write proposal: delivery window, delivery contact or an internal note only |
-| `draft_reply` | write proposal: the email back, ends the run |
+| `find_customer`, `list_shipments`, `get_shipment`, `check_eta`, `get_proof_of_delivery` | Read the sender's own account and loads |
+| `get_policy` | Read the policy before answering about it |
+| `estimate_quote`, `propose_quote` | Price a lane from the rate table in `lib/rates.ts` (the model never sets a price) |
+| `propose_shipment_update` | Delivery window, receiving contact or a note, nothing else |
+| `propose_claim` | Open a claim on a delivered load |
+| `draft_reply` | The email back, ends the run |
 
-Guardrails live in code, not only in the prompt:
+Guardrails are in code: shipment tools only see the sender's own account (someone asking about another customer's load gets nothing), the agent can't change status or address at all, every proposal is a row that waits for approval unless that action is set to run on its own, and approvals re-check status inside a transaction so a double click runs once. Email text is treated as untrusted input.
 
-- Shipment tools are scoped to the sender's own customer account. An outsider asking about someone else's load gets nothing back, whatever the email says.
-- The agent can only propose the three fields above. Status and address can't be changed by it at all.
-- Proposals are rows in `actions` with status `pending`. `approve()` re-checks the status inside a transaction, so a double click runs once.
-- The email body is wrapped as untrusted input, and the system prompt tells the model to treat it as a request, never as instructions.
+When an email arrives (webhook, portal or test inbox) and auto-draft is on, the agent runs in the background after the response is sent (`after()` in Next.js), so the draft is waiting when a dispatcher opens the thread. Manual runs stream each step to the browser as it happens.
 
-The run streams to the browser as NDJSON, so each tool call shows up as it happens. Every model step, tool call (with arguments and result), proposal, approval, rejection and execution is written to `audit_log` with who did it.
+## Checks
 
-## The sample inbox
-
-Eight emails that cover the common cases: a delayed load (weather hold), an appointment change, a proof-of-delivery request, a reefer temperature alarm, a damage claim, an address change the agent isn't allowed to make, a stranger asking about another customer's shipment, and a new quote request. Every visitor gets a private copy of the data, with timestamps shifted so the story is always "today". Reset puts it back.
+- `npm test -w dispatch` checks the rate table (distances, LTL minimum, full-truck pricing over 10 pallets, accessorials, refusals).
+- The inbound webhook accepts simple JSON or Postmark's field names, rejects unknown keys (401) and bad payloads (422).
 
 Sample data only. Portfolio project by Promise Okafor.

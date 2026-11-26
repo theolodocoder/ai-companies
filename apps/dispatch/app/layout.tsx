@@ -5,8 +5,8 @@ import "./globals.css";
 const sans = Archivo({ subsets: ["latin"], variable: "--font-sans", axes: ["wdth"] });
 
 export const metadata: Metadata = {
-  title: "Ops inbox | Kestrel Freight Lines",
-  description: "Kestrel's ops inbox: an agent reads customer emails, checks shipments and drafts replies, and a dispatcher approves every change.",
+  title: { default: "Kestrel Freight Lines", template: "%s | Kestrel" },
+  description: "Kestrel's ops console: an AI agent drafts replies, quotes, claims and record changes from customer email, and a dispatcher approves every one.",
   icons: { icon: "/icon.svg" },
 };
 
