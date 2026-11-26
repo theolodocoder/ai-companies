@@ -1,0 +1,7 @@
+{
+  "name": "@ai/core",
+  "private": true,
+  "type": "module",
+  "exports": { "./*": "./src/*.ts" },
+  "dependencies": { "postgres": "4.1.1", "zod": "4.6.7" }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "clinic",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "next dev -p 4313", "build": "next build", "start": "next start", "typecheck": "tsc -p .", "mcp:stdio": "node --env-file-if-exists=../../.env.local mcp-stdio.ts" },
+  "dependencies": { "@ai/core": "*", "@modelcontextprotocol/sdk": "1.32.2", "next": "16.4.6", "react": "19.3.1", "react-dom": "19.3.1", "zod": "4.6.7" }
+}
