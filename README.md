@@ -2,12 +2,14 @@
 
 Four small AI products, each for a fictional company, built on one shared codebase. Every company, person and document here is made up, and every app runs on sample data. This is a portfolio project by Promise Okafor.
 
-| App | Company | What the AI does |
-| --- | --- | --- |
-| [`apps/helpdesk`](apps/helpdesk) | Larkspur Row Residential, property management | Answers tenant and owner questions from leases and policies only, cites the exact clause, and refuses when the answer isn't written down |
-| [`apps/dispatch`](apps/dispatch) | Kestrel Freight Lines, trucking | An agent reads customer emails, looks up shipments with tools, drafts replies and record changes, and waits for a person to approve each one |
-| [`apps/ledger`](apps/ledger) | Tallyhouse Accounting | Reads invoices and receipts (PDF or photo) into checked, structured data, sends uncertain fields to a review queue, exports CSV |
-| [`apps/clinic`](apps/clinic) | Fernhill Physiotherapy | An MCP server that lets Claude or any MCP client find patients, check availability and book, with the clinic's rules enforced in code |
+| App | Company | The product | The AI and automation |
+| --- | --- | --- | --- |
+| [`apps/helpdesk`](apps/helpdesk) | Larkspur Row Residential, property management | Resident portal, owner portal, management console | Cited answers that refuse instead of guessing, maintenance triage, a knowledge base that grows from unanswered questions, a website widget |
+| [`apps/dispatch`](apps/dispatch) | Kestrel Freight Lines, trucking | Ops console (inbox, loads, tracking, claims, quotes) and customer portal | A tool-using agent that drafts replies, quotes, claims and record changes for approval, auto-drafting on arrival, an email webhook |
+| [`apps/ledger`](apps/ledger) | Tallyhouse Accounting | Firm console for four clients and a client portal | Invoice and receipt extraction with bookkeeping checks, duplicate detection, vendor rules, bank matching, receipt requests, QuickBooks export |
+| [`apps/clinic`](apps/clinic) | Fernhill Physiotherapy | Front desk schedule, patients, waitlist, reports, online booking | An MCP server with enforced permissions, an AI receptionist that uses it, waitlist fill and reminders |
+
+Each app has a README with what it does, how the AI part works, and its checks.
 
 ## Stack
 
