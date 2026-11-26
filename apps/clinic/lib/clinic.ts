@@ -81,7 +81,7 @@ export async function listAppointments(ws: string, date: string, clinicianId?: s
     join fernhill.patients p on p.ws = a.ws and p.id = a.patient_id
     join fernhill.clinicians c on c.ws = a.ws and c.id = a.clinician_id
     join fernhill.services s on s.ws = a.ws and s.id = a.service_id
-    where a.ws = ${ws} and a.status = 'booked' and (a.starts_at at time zone ${TZ})::date = ${date}::date
+    where a.ws = ${ws} and a.status <> 'cancelled' and (a.starts_at at time zone ${TZ})::date = ${date}::date
       and (${clinicianId ?? null}::text is null or a.clinician_id = ${clinicianId ?? null})
     order by a.starts_at, c.name`;
   return rows.map((r) => ({ id: Number(r.id), when: label(r.starts_at), ends: label(r.ends_at).split(", ").pop(), patient: `${r.patient} (${r.patient_id})`, clinician: r.clinician, service: r.service, booked_by: r.booked_by, notes: r.notes || undefined }));
@@ -100,7 +100,7 @@ export async function availability(ws: string, date: string, serviceId: string, 
     select clinician_id,
       extract(hour from starts_at at time zone ${TZ}) * 60 + extract(minute from starts_at at time zone ${TZ}) as s,
       extract(hour from ends_at at time zone ${TZ}) * 60 + extract(minute from ends_at at time zone ${TZ}) as e
-    from fernhill.appointments where ws = ${ws} and status = 'booked' and (starts_at at time zone ${TZ})::date = ${date}::date`;
+    from fernhill.appointments where ws = ${ws} and status <> 'cancelled' and (starts_at at time zone ${TZ})::date = ${date}::date`;
   const [{ now_mins }] = await sql`select extract(hour from now() at time zone ${TZ}) * 60 + extract(minute from now() at time zone ${TZ}) as now_mins`;
   const earliest = day.daysAhead === 0 ? Number(now_mins) + 60 : 0;
 
@@ -139,18 +139,37 @@ async function checkSlot(tx: typeof sql, ws: string, a: { patientId: string; cli
   await tx`select pg_advisory_xact_lock(hashtext(${`${ws}:${c.id}`}))`;
   const endsAt = new Date(when.at.getTime() + s.minutes * 60_000);
   const [clash] = await tx`select a.id, p.name, a.clinician_id, a.patient_id from fernhill.appointments a join fernhill.patients p on p.ws = a.ws and p.id = a.patient_id
-    where a.ws = ${ws} and a.status = 'booked' and a.id <> ${a.ignoreId ?? -1}
+    where a.ws = ${ws} and a.status <> 'cancelled' and a.id <> ${a.ignoreId ?? -1}
       and (a.clinician_id = ${c.id} or a.patient_id = ${p.id})
       and a.starts_at < ${endsAt} and a.ends_at > ${when.at} limit 1`;
   if (clash) throw new ClinicError(clash.clinician_id === c.id ? `${c.name} is already booked then. Call get_availability for open times.` : `${p.name} already has appointment ${clash.id} at that time.`);
   return { startsAt: when.at, endsAt, clinician: c, service: s, patient: p };
 }
 
-export async function book(ws: string, a: { patientId: string; clinicianId: string; serviceId: string; startsAt: string; notes?: string }, bookedBy: string) {
+export type Channel = "front_desk" | "online" | "assistant";
+
+/** Queues the confirmation now and the reminder before the visit. The sandbox logs messages instead of sending them. */
+async function queueMessages(tx: typeof sql, ws: string, appointmentId: number) {
+  const [a] = await tx`select a.starts_at, a.patient_id, p.name, p.email, s.name as service, c.name as clinician, w.reminder_hours
+    from fernhill.appointments a join fernhill.patients p on p.ws = a.ws and p.id = a.patient_id join fernhill.services s on s.ws = a.ws and s.id = a.service_id
+    join fernhill.clinicians c on c.ws = a.ws and c.id = a.clinician_id join fernhill.workspaces w on w.id = a.ws where a.ws = ${ws} and a.id = ${appointmentId}`;
+  const first = String(a.name).split(" ")[0];
+  const when = label(a.starts_at);
+  const ch = a.email ? "email" : "sms";
+  const remindAt = new Date(new Date(a.starts_at).getTime() - a.reminder_hours * 36e5);
+  await tx`insert into fernhill.messages (ws, appointment_id, patient_id, channel, kind, body, send_at, status) values
+    (${ws}, ${appointmentId}, ${a.patient_id}, ${ch}, 'confirmation', ${`Hi ${first}, you're booked for ${String(a.service).toLowerCase()} with ${String(a.clinician).split(" ")[0]} at Fernhill, ${when}. Reply C to confirm or call (503) 555-0150 to change it.`}, now(), 'sent'),
+    (${ws}, ${appointmentId}, ${a.patient_id}, ${ch}, 'reminder', ${`Hi ${first}, a reminder of your ${String(a.service).toLowerCase()} at Fernhill, ${when}. Reply C to confirm or call (503) 555-0150 to change it.`}, ${remindAt}, ${remindAt.getTime() < Date.now() ? "sent" : "scheduled"})`;
+}
+
+export async function book(ws: string, a: { patientId: string; clinicianId: string; serviceId: string; startsAt: string; notes?: string }, bookedBy: string, channel: Channel = "front_desk") {
   return sql.begin(async (tx) => {
     const v = await checkSlot(tx as unknown as typeof sql, ws, a);
-    const [row] = await tx`insert into fernhill.appointments (ws, patient_id, clinician_id, service_id, starts_at, ends_at, notes, booked_by)
-      values (${ws}, ${v.patient.id}, ${v.clinician.id}, ${v.service.id}, ${v.startsAt}, ${v.endsAt}, ${a.notes ?? ""}, ${bookedBy}) returning id`;
+    const [row] = await tx`insert into fernhill.appointments (ws, patient_id, clinician_id, service_id, starts_at, ends_at, notes, booked_by, channel, price_usd)
+      values (${ws}, ${v.patient.id}, ${v.clinician.id}, ${v.service.id}, ${v.startsAt}, ${v.endsAt}, ${a.notes ?? ""}, ${bookedBy}, ${channel}, ${v.service.price_usd}) returning id`;
+    await queueMessages(tx as unknown as typeof sql, ws, Number(row.id));
+    // Anyone booked this way comes off the waitlist for that service.
+    await tx`update fernhill.waitlist set status = 'booked' where ws = ${ws} and patient_id = ${v.patient.id} and service_id = ${v.service.id} and status in ('waiting', 'offered')`;
     return { appointment_id: Number(row.id), patient: v.patient.name, clinician: v.clinician.name, service: v.service.name, when: label(v.startsAt), minutes: v.service.minutes, price: `$${v.service.price_usd}` };
   });
 }
@@ -158,7 +177,8 @@ export async function book(ws: string, a: { patientId: string; clinicianId: stri
 async function getBooked(tx: typeof sql, ws: string, id: number) {
   const [a] = await tx`select * from fernhill.appointments where ws = ${ws} and id = ${id}`;
   if (!a) throw new ClinicError(`No appointment ${id}.`);
-  if (a.status !== "booked") throw new ClinicError(`Appointment ${id} is already cancelled.`);
+  if (a.status === "cancelled") throw new ClinicError(`Appointment ${id} is already cancelled.`);
+  if (a.status !== "booked") throw new ClinicError(`Appointment ${id} has already happened (${String(a.status).replace("_", " ")}).`);
   return a;
 }
 
@@ -168,6 +188,8 @@ export async function reschedule(ws: string, id: number, startsAt: string, by: s
     const a = await getBooked(t, ws, id);
     const v = await checkSlot(t, ws, { patientId: a.patient_id, clinicianId: a.clinician_id, serviceId: a.service_id, startsAt, ignoreId: id });
     await tx`update fernhill.appointments set starts_at = ${v.startsAt}, ends_at = ${v.endsAt}, booked_by = ${by}, updated_at = now() where ws = ${ws} and id = ${id}`;
+    await tx`update fernhill.messages set status = 'cancelled' where ws = ${ws} and appointment_id = ${id} and status = 'scheduled'`;
+    await queueMessages(t, ws, id);
     return { appointment_id: id, from: label(a.starts_at), to: label(v.startsAt), patient: v.patient.name, clinician: v.clinician.name };
   });
 }
@@ -175,7 +197,37 @@ export async function reschedule(ws: string, id: number, startsAt: string, by: s
 export async function cancel(ws: string, id: number, reason: string, by: string) {
   return sql.begin(async (tx) => {
     const a = await getBooked(tx as unknown as typeof sql, ws, id);
-    await tx`update fernhill.appointments set status = 'cancelled', cancel_reason = ${reason}, booked_by = ${by}, updated_at = now() where ws = ${ws} and id = ${id}`;
-    return { appointment_id: id, cancelled: label(a.starts_at), reason };
+    await tx`update fernhill.appointments set status = 'cancelled', cancel_reason = ${`${reason} (cancelled by ${by})`}, updated_at = now() where ws = ${ws} and id = ${id}`;
+    await tx`update fernhill.messages set status = 'cancelled' where ws = ${ws} and appointment_id = ${id} and status = 'scheduled'`;
+    const offered = await offerFreedSlot(tx as unknown as typeof sql, ws, a as never);
+    return { appointment_id: id, cancelled: label(a.starts_at), reason, offered_to_waitlist: offered ?? undefined };
   });
+}
+
+/**
+ * Waitlist fill: when a slot frees up, the first waiting patient it suits (same service, the clinician they asked
+ * for or any, inside their dates, matching morning or afternoon) gets an offer. First come, first served.
+ */
+async function offerFreedSlot(tx: typeof sql, ws: string, a: { starts_at: Date; service_id: string; clinician_id: string }) {
+  const [w] = await tx`select waitlist_offers from fernhill.workspaces where id = ${ws}`;
+  if (!w?.waitlist_offers || new Date(a.starts_at).getTime() < Date.now() + 2 * 36e5) return null;
+  const [hit] = await tx`select wl.*, p.name, p.email from fernhill.waitlist wl join fernhill.patients p on p.ws = wl.ws and p.id = wl.patient_id
+    where wl.ws = ${ws} and wl.status = 'waiting' and wl.service_id = ${a.service_id}
+      and (wl.clinician_id is null or wl.clinician_id = ${a.clinician_id})
+      and (${a.starts_at}::timestamptz at time zone ${TZ})::date between wl.earliest and wl.latest
+      and (wl.preferred = 'any' or (wl.preferred = 'mornings') = (extract(hour from ${a.starts_at}::timestamptz at time zone ${TZ}) < 12))
+    order by wl.created_at limit 1`;
+  if (!hit) return null;
+  const [c] = await tx`select name from fernhill.clinicians where ws = ${ws} and id = ${a.clinician_id}`;
+  const offer = `${label(a.starts_at)} with ${c.name}`;
+  await tx`update fernhill.waitlist set status = 'offered', offer = ${offer} where ws = ${ws} and id = ${hit.id}`;
+  await tx`insert into fernhill.messages (ws, patient_id, channel, kind, body, send_at, status) values (${ws}, ${hit.patient_id}, ${hit.email ? "email" : "sms"}, 'waitlist_offer',
+    ${`Hi ${String(hit.name).split(" ")[0]}, a spot just opened at Fernhill: ${offer}. Reply YES to take it, or call (503) 555-0150.`}, now(), 'sent')`;
+  return `${hit.name}, offered ${offer}`;
+}
+
+/** Front desk check-in and outcome. */
+export async function setVisitStatus(ws: string, id: number, status: "booked" | "arrived" | "completed" | "no_show") {
+  const [a] = await sql`update fernhill.appointments set status = ${status}, updated_at = now() where ws = ${ws} and id = ${id} and status <> 'cancelled' returning id`;
+  if (!a) throw new ClinicError(`No active appointment ${id}.`);
 }

@@ -1,66 +1,36 @@
-# Fernhill Physiotherapy: MCP server
+# Fernhill Physiotherapy: practice software with an MCP server and an AI receptionist
 
-Fernhill is a fictional physio clinic in Portland. This app gives AI assistants (Claude, Cursor, or any MCP client) safe access to the clinic's schedule through the [Model Context Protocol](https://modelcontextprotocol.io). The assistant can find patients, check open times and book, and the clinic's rules are checked in code on every call, so a confused or tricked model can't double-book, book at lunch, or give someone a service their clinician doesn't offer.
+Fernhill is a fictional physio clinic in Portland. This app is the software it runs on: the front desk schedule, patients, a waitlist that fills cancellations, automatic reminders, reports, an online booking page with an AI receptionist, and a Model Context Protocol (MCP) server so Claude or any MCP client can work with the schedule under rules the clinic controls.
 
-The web page is the clinic's front desk: a day schedule that updates live when an assistant books, your private MCP URL, and a feed of every tool call, including the ones the clinic refused.
+## What it does
 
-## Tools
+- **Schedule**: a day board by clinician with lunch and working hours. Check patients in, complete visits, mark no-shows, reschedule and cancel. Bookings from the website and from AI assistants are marked, and the board refreshes on its own.
+- **Booking**: find a patient or register a new one, pick a service and clinician, and choose from live open times. The same rules apply to the front desk, the website and assistants.
+- **Patients**: visit history, no-shows, notes, messages and waitlist entries for each patient.
+- **Waitlist fill**: when an appointment is cancelled, the first waiting patient it suits (same service, the clinician they asked for, inside their dates, morning or afternoon) is offered the slot by text or email straight away.
+- **Messages**: confirmations when booked, reminders before each visit (hours set in settings), cancellation notices and waitlist offers. In the sandbox they're logged, never sent.
+- **Reports**: completed visits, no-show rate, billing, average visit, clinician utilisation, revenue by service, and how bookings came in (front desk, online, AI assistant).
+- **Online booking page** (`/book`): what patients see on the clinic's site. Pick a service and time, or ask the booking assistant.
+- **AI assistants (MCP)**: your private MCP URL, connection steps for Claude and Claude Desktop, permission switches, connected clients, a live feed of every call (including refusals), and a tool runner.
 
-| Tool | What it does | Changes data |
-| --- | --- | --- |
-| `find_patient` | Search by name, phone, email or patient id | |
-| `create_patient` | Register a new patient, refuses duplicates | yes |
-| `list_clinicians` | Who works which days and hours, and what they offer | |
-| `list_services` | Appointment types, length and price | |
-| `get_availability` | Open start times for a service on a date | |
-| `list_appointments` | The booked schedule for a day | |
-| `book_appointment` | Book a patient | yes |
-| `reschedule_appointment` | Move a booking | yes |
-| `cancel_appointment` | Cancel with a reason (marked destructive) | yes |
+## The MCP server
 
-Every input has a zod schema (ids are enums or patterns, times are `YYYY-MM-DDTHH:MM` in clinic time). Read tools carry `readOnlyHint`, cancel carries `destructiveHint`. Rules enforced in `lib/clinic.ts`: clinician works that day and those hours, service is one they offer, 15-minute grid, no lunch bookings, at least 30 minutes ahead and at most 60 days, no overlap for the clinician or the patient. Bookings take a per-clinician transaction lock so two assistants can't grab the same slot.
+`app/mcp/[ws]/route.ts` serves Streamable HTTP in stateless mode (a fresh server per request, so it runs on serverless functions), and `mcp-stdio.ts` serves the same tools over stdio.
 
-## Connect it
+| Tool | Permission |
+| --- | --- |
+| `find_patient`, `list_clinicians`, `list_services`, `get_availability`, `list_appointments` | Read |
+| `create_patient`, `book_appointment`, `reschedule_appointment` | Book |
+| `cancel_appointment` (marked destructive) | Cancel, off by default |
 
-Open the front desk page and copy **your private MCP URL** (each visitor gets their own sandbox copy of the clinic, so you can't break anyone else's).
+Every input is validated with zod. Clinic rules are enforced in `lib/clinic.ts` for every caller: working days and hours, lunch, 15-minute grid, 30 minutes to 60 days ahead, the clinician must offer the service, no double booking for clinician or patient, and a per-clinician transaction lock so two assistants can't take the same slot. Permissions are read from the database on every call. Assistant bookings are recorded with their channel, get the same confirmation and reminder messages, and show up in reports.
 
-**Claude (claude.ai or Claude Desktop, custom connector):** Settings, Connectors, Add custom connector, name it Fernhill and paste the URL.
+## The AI receptionist
 
-**Claude Desktop config file:** Settings, Developer, Edit config, then add:
+`app/api/assistant/route.ts` runs Gemini (free tier) as an MCP client of the clinic's own server, with the read tools only. It picks the right service, finds open times and suggests up to three slots as cards. The patient books with the form, so the assistant never handles personal details or patient records. It doesn't give medical advice and sends anything urgent to 911.
 
-```json
-{
-  "mcpServers": {
-    "fernhill": {
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "https://<your-deployment>/mcp/<your-workspace-id>"]
-    }
-  }
-}
-```
+## Checks
 
-Restart Claude Desktop and ask something like: "Find Priya Nair and book her a follow-up with Hannah next Tuesday morning."
-
-**Local stdio server** (no hosting, talks to your own database):
-
-```json
-{
-  "mcpServers": {
-    "fernhill-local": {
-      "command": "node",
-      "args": ["--env-file=/path/to/ai-companies/.env.local", "/path/to/ai-companies/apps/clinic/mcp-stdio.ts"],
-      "env": { "FERNHILL_WORKSPACE": "<workspace id from the page, optional>" }
-    }
-  }
-}
-```
-
-## How it's built
-
-- `app/mcp/[ws]/route.ts`: Streamable HTTP endpoint in stateless mode (a fresh server per request, so it runs on Vercel functions without sticky sessions), with a per-workspace rate limit
-- `lib/mcp.ts`: tool definitions, validation, and the activity log
-- `lib/clinic.ts`: the clinic's rules, shared by every caller
-- `mcp-stdio.ts`: the same server over stdio
-- `scripts/smoke.mjs`: end-to-end test with the official MCP client (a booking, a reschedule, a cancel, and six calls that must be refused)
+`node scripts/smoke.mjs <your MCP URL>` exercises the server with the official MCP client: a booking and a reschedule, six calls the clinic must refuse (slot taken, wrong clinician, lunch, off the grid, bad input) and a cancel that permissions block.
 
 Sample data only. Portfolio project by Promise Okafor.

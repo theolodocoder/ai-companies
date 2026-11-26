@@ -27,7 +27,8 @@ await call("book_appointment", { patient_id: "P-004", clinician_id: "hruiz", ser
 await call("book_appointment", { patient_id: "P-004", clinician_id: "hruiz", service_id: "followup", starts_at: `${date}T09:10` }, true); // off grid
 await call("book_appointment", { patient_id: "bad", clinician_id: "hruiz", service_id: "followup", starts_at: "tomorrow 3pm" }, true); // schema
 await call("reschedule_appointment", { appointment_id: id, new_starts_at: `${date}T16:15` });
-await call("cancel_appointment", { appointment_id: id, reason: "smoke test cleanup" });
-await call("cancel_appointment", { appointment_id: id, reason: "again" }, true); // already cancelled
+// Cancelling is off by default in clinic permissions, so the server must refuse it.
+await call("cancel_appointment", { appointment_id: id, reason: "smoke test cleanup" }, true);
+
 await c.close();
 console.log("mcp smoke ok");

@@ -1,7 +1,14 @@
 -- Fernhill Physiotherapy: clinic data exposed to AI assistants through an MCP server.
 create schema if not exists fernhill;
 
-create table fernhill.workspaces (id uuid primary key, created_at timestamptz not null default now());
+create table fernhill.workspaces (
+  id uuid primary key,
+  created_at timestamptz not null default now(),
+  -- What AI assistants connected over MCP may do. Enforced by the MCP server on every call.
+  mcp_permissions jsonb not null default '{"read": true, "book": true, "cancel": false}',
+  reminder_hours int not null default 24,
+  waitlist_offers boolean not null default true
+);
 
 create table fernhill.clinicians (
   ws uuid not null references fernhill.workspaces on delete cascade,
@@ -32,6 +39,7 @@ create table fernhill.patients (
   dob date not null,
   phone text not null,
   email text,
+  notes text not null default '',
   created_at timestamptz not null default now(),
   primary key (ws, id)
 );
@@ -44,7 +52,9 @@ create table fernhill.appointments (
   service_id text not null,
   starts_at timestamptz not null,
   ends_at timestamptz not null,
-  status text not null default 'booked' check (status in ('booked', 'cancelled')),
+  status text not null default 'booked' check (status in ('booked', 'arrived', 'completed', 'no_show', 'cancelled')),
+  channel text not null default 'front_desk' check (channel in ('front_desk', 'online', 'assistant')),
+  price_usd int not null default 0,
   notes text not null default '',
   booked_by text not null default 'Front desk',
   cancel_reason text,
@@ -55,6 +65,31 @@ create table fernhill.appointments (
   foreign key (ws, service_id) references fernhill.services (ws, id) on delete cascade
 );
 create index on fernhill.appointments (ws, starts_at);
+
+-- Patients waiting for an earlier or specific slot. A cancellation that fits triggers an offer.
+create table fernhill.waitlist (
+  ws uuid not null references fernhill.workspaces on delete cascade,
+  id int not null, patient_id text not null, service_id text not null, clinician_id text,
+  earliest date not null, latest date not null,
+  preferred text not null default 'any' check (preferred in ('any', 'mornings', 'afternoons')),
+  notes text not null default '',
+  status text not null default 'waiting' check (status in ('waiting', 'offered', 'booked', 'removed')),
+  offer text, created_at timestamptz not null default now(),
+  primary key (ws, id)
+);
+
+-- Reminders, confirmations and waitlist offers. Logged here; the sandbox never sends real texts or email.
+create table fernhill.messages (
+  ws uuid not null references fernhill.workspaces on delete cascade,
+  id bigint generated always as identity primary key,
+  appointment_id bigint, patient_id text not null,
+  channel text not null check (channel in ('sms', 'email')),
+  kind text not null check (kind in ('reminder', 'confirmation', 'cancellation', 'waitlist_offer')),
+  body text not null, send_at timestamptz not null,
+  status text not null default 'scheduled' check (status in ('scheduled', 'sent', 'cancelled')),
+  created_at timestamptz not null default now()
+);
+create index on fernhill.messages (ws, send_at desc);
 
 -- Every MCP tool call, shown live on the front desk page.
 create table fernhill.mcp_log (
@@ -70,7 +105,7 @@ create table fernhill.mcp_log (
 create index on fernhill.mcp_log (ws, id desc);
 
 do $$ declare t text; begin
-  foreach t in array array['workspaces','clinicians','services','patients','appointments','mcp_log'] loop
+  foreach t in array array['workspaces','clinicians','services','patients','appointments','waitlist','messages','mcp_log'] loop
     execute format('alter table fernhill.%I enable row level security', t);
   end loop;
 end $$;
@@ -91,8 +126,9 @@ begin
   insert into fernhill.services select p_ws, id, name, minutes, price_usd, clinicians from fernhill.services where ws = tpl;
   insert into fernhill.patients (ws, id, name, dob, phone, email) select p_ws, id, name, dob, phone, email from fernhill.patients where ws = tpl;
 
-  -- A fixed weekly pattern (clinician, service, local start time), skipped on days the clinician doesn't work.
-  for d in select generate_series(today, today + 9, interval '1 day')::date loop
+  -- A fixed weekly pattern (clinician, service, local start time) from 3 weeks ago to 10 days ahead,
+  -- skipped on days the clinician doesn't work. Past visits are completed, with a few no-shows and cancellations.
+  for d in select generate_series(today - 21, today + 9, interval '1 day')::date loop
     for slot in
       select * from (values
         ('hruiz', 'initial', '08:00'), ('hruiz', 'followup', '09:30'), ('hruiz', 'needling', '10:30'), ('hruiz', 'followup', '13:00'), ('hruiz', 'followup', '15:30'),
@@ -102,16 +138,40 @@ begin
       ) as v(clin, svc, t)
     loop
       i := i + 1;
-      -- Leave gaps so there is real availability to find: skip about a third of the pattern, varying by day.
+      -- Leave gaps so there is real availability: skip about a third of the pattern, varying by day.
       continue when (i + extract(doy from d)::int) % 3 = 0;
       continue when not exists (select 1 from fernhill.clinicians c where c.ws = p_ws and c.id = slot.clin and extract(isodow from d)::int = any (c.days));
-      insert into fernhill.appointments (ws, patient_id, clinician_id, service_id, starts_at, ends_at, notes)
+      insert into fernhill.appointments (ws, patient_id, clinician_id, service_id, starts_at, ends_at, notes, status, channel, price_usd, booked_by)
       select p_ws, 'P-' || lpad(((i * 7) % 24 + 1)::text, 3, '0'), slot.clin, slot.svc,
              (d + slot.t::time) at time zone 'America/Los_Angeles',
-             (d + slot.t::time) at time zone 'America/Los_Angeles' + make_interval(mins => s.minutes), ''
+             (d + slot.t::time) at time zone 'America/Los_Angeles' + make_interval(mins => s.minutes), '',
+             case when (d + slot.t::time) at time zone 'America/Los_Angeles' > now() then 'booked'
+                  when (d + slot.t::time) at time zone 'America/Los_Angeles' > now() - interval '45 minutes' then 'arrived'
+                  when i % 19 = 0 then 'no_show' when i % 13 = 0 then 'cancelled' else 'completed' end,
+             case when i % 4 = 0 then 'online' else 'front_desk' end, s.price_usd,
+             case when i % 4 = 0 then 'Online booking' else 'Front desk' end
       from fernhill.services s where s.ws = p_ws and s.id = slot.svc;
     end loop;
   end loop;
+
+  -- Reminders for the next two days: sent if the reminder time has passed, scheduled otherwise.
+  insert into fernhill.messages (ws, appointment_id, patient_id, channel, kind, body, send_at, status)
+  select p_ws, a.id, a.patient_id, case when p.email is null then 'sms' else 'email' end, 'reminder',
+         'Hi ' || split_part(p.name, ' ', 1) || ', a reminder of your ' || lower(s.name) || ' with ' || split_part(c.name, ' ', 1) || ' at Fernhill on '
+           || to_char(a.starts_at at time zone 'America/Los_Angeles', 'FMDay, FMMonth FMDD "at" FMHH12:MI am') || '. Reply C to confirm or call (503) 555-0150 to change it.',
+         a.starts_at - interval '24 hours', case when a.starts_at - interval '24 hours' < now() then 'sent' else 'scheduled' end
+  from fernhill.appointments a join fernhill.patients p on p.ws = a.ws and p.id = a.patient_id
+  join fernhill.services s on s.ws = a.ws and s.id = a.service_id join fernhill.clinicians c on c.ws = a.ws and c.id = a.clinician_id
+  where a.ws = p_ws and a.status = 'booked' and a.starts_at < now() + interval '48 hours';
+
+  insert into fernhill.waitlist (ws, id, patient_id, service_id, clinician_id, earliest, latest, preferred, notes, created_at) values
+    (p_ws, 1, 'P-009', 'followup', 'hruiz', today, today + 7, 'mornings', 'Ankle sprain, wants to see Hannah sooner', now() - interval '3 days'),
+    (p_ws, 2, 'P-015', 'massage', null, today, today + 5, 'afternoons', 'Any massage therapist', now() - interval '2 days'),
+    (p_ws, 3, 'P-020', 'initial', null, today + 1, today + 10, 'any', 'New patient, lower back pain', now() - interval '1 day'),
+    (p_ws, 4, 'P-012', 'postop', 'mtana', today, today + 6, 'any', 'ACL repair, week 3', now() - interval '20 hours'),
+    (p_ws, 5, 'P-018', 'followup', 'tlind', today + 2, today + 9, 'mornings', '', now() - interval '6 hours');
+  update fernhill.patients set notes = 'Prefers text messages. Left knee, post ACL repair (Sept).' where ws = p_ws and id = 'P-012';
+  update fernhill.patients set notes = 'Runner. Recurring right ankle sprains.' where ws = p_ws and id = 'P-009';
 end $$;
 
 insert into fernhill.workspaces (id) values ('00000000-0000-0000-0000-000000000000');
