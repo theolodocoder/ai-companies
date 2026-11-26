@@ -13,7 +13,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function run(c: Case): Promise<Answer> {
   for (let i = 0; ; i++) {
     try {
-      return await answerQuestion(c.q, c.audience);
+      return await answerQuestion("00000000-0000-0000-0000-000000000000", c.q, c.audience);
     } catch (e) {
       if (!(e instanceof BusyError) || i >= 4) throw e;
       await sleep((e.retryAfterSeconds + 2) * 1000);
@@ -81,5 +81,8 @@ const md = [
   ``,
 ].join("\n");
 writeFileSync(new URL("../evals/RESULTS.md", import.meta.url), md);
-writeFileSync(new URL("../evals/results.json", import.meta.url), JSON.stringify(summary, null, 2) + "\n");
+writeFileSync(
+  new URL("../evals/results.json", import.meta.url),
+  JSON.stringify({ ...summary, cases: rows.map((r) => ({ q: r.c.q, audience: r.c.audience, expect: r.c.expect, pass: r.pass, got: r.why })) }, null, 2) + "\n",
+);
 await sql.end();

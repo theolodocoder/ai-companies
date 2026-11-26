@@ -2,12 +2,11 @@ import { z } from "zod";
 import { sql, vec } from "@ai/core/db";
 import { embed, generateJson } from "@ai/core/gemini";
 
-export type Audience = "tenant" | "owner";
-
 import { CONTACTS, type Route } from "./contacts";
 export type { Route };
 
-export type Source = { id: string; doc_title: string; clause: string; heading: string; body: string };
+export type Audience = "tenant" | "owner";
+export type Source = { id: string; doc_id: string; doc_title: string; clause: string; heading: string; body: string };
 export type Citation = Source & { quote: string };
 export type Answer = {
   status: "answered" | "abstained";
@@ -65,10 +64,10 @@ function routeFor(question: string, audience: Audience): Route {
   return "leasing";
 }
 
-export async function answerQuestion(question: string, audience: Audience): Promise<Answer> {
+export async function answerQuestion(ws: string, question: string, audience: Audience): Promise<Answer> {
   const [qv] = await embed([question], "RETRIEVAL_QUERY");
   const hits = await sql<(Source & { similarity: number })[]>`
-    select id, doc_title, clause, heading, body, similarity from larkspur.search(${vec(qv)}::vector, ${question}, ${audience}, 6)`;
+    select id, doc_id, doc_title, clause, heading, body, similarity from larkspur.search(${ws}::uuid, ${vec(qv)}::vector, ${question}, ${audience}, 6)`;
   const retrieved = hits.map((h) => h.id);
   const abstain = (reason: Answer["reason"], route = routeFor(question, audience)): Answer => ({ status: "abstained", answer: "", citations: [], route, retrieved, reason });
 
@@ -91,7 +90,7 @@ export async function answerQuestion(question: string, audience: Audience): Prom
   out.citations.forEach((c, i) => {
     const src = byId.get(c.source_id);
     if (!src || !norm(src.body).includes(norm(c.quote))) return;
-    citations.push({ id: src.id, doc_title: src.doc_title, clause: src.clause, heading: src.heading, body: src.body, quote: c.quote });
+    citations.push({ id: src.id, doc_id: src.doc_id, doc_title: src.doc_title, clause: src.clause, heading: src.heading, body: src.body, quote: c.quote });
     renumber.set(i + 1, citations.length);
   });
   // An answer with no verifiable quote is treated as a guess and withheld.

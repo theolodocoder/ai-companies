@@ -6,10 +6,10 @@ export const sql =
   g.__sql ??
   (g.__sql = postgres(process.env.DATABASE_URL || "postgres://postgres@127.0.0.1:5433/postgres", {
     prepare: false,
-    max: process.env.DATABASE_URL ? 3 : 1, // local PGlite multiplexer garbles concurrent connections
+    max: 3,
     idle_timeout: 20,
     connect_timeout: 10,
-    // Local PGlite speaks plain TCP; Supabase requires TLS.
+    // Local Postgres has no TLS; Supabase requires it.
     ssl: process.env.DATABASE_URL?.includes("supabase") ? "require" : false,
   }));
 

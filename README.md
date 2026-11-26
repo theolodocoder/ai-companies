@@ -24,13 +24,14 @@ Shared code lives in [`packages/core`](packages/core): a small Gemini client (pl
 ```bash
 npm install
 cp .env.example .env.local        # add your free Gemini key
-npm run db:local                  # Postgres + pgvector in-process (PGlite), no Docker needed. Leave it running.
+brew install postgresql@18 pgvector   # once, on macOS
+npm run db:local                  # local Postgres on :5433 with data in .pgdata. Leave it running.
 npm run db:migrate
 npm run ingest -w helpdesk        # embed the Larkspur documents
 npm run dev -w helpdesk           # http://localhost:4310
 ```
 
-The other apps: `npm run dev -w dispatch` (4311), `-w ledger` (4312), `-w clinic` (4313). To use Supabase instead of PGlite, set `DATABASE_URL` and run the same migrate and ingest commands.
+The other apps: `npm run dev -w dispatch` (4311), `-w ledger` (4312), `-w clinic` (4313). To use Supabase instead of the local database, set `DATABASE_URL` and run the same migrate and ingest commands.
 
 ## Protecting the free quota
 

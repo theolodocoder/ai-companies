@@ -5,6 +5,6 @@ const config: NextConfig = {
   transpilePackages: ["@ai/core"],
   serverExternalPackages: ["postgres"],
   turbopack: { root: fileURLToPath(new URL("../..", import.meta.url)) },
-  outputFileTracingIncludes: { "/api/ask": ["./corpus/**"] },
+  outputFileTracingIncludes: { "/manage/quality": ["./evals/**"] },
 };
 export default config;

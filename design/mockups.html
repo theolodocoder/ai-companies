@@ -1,0 +1,533 @@
+<title>AI Companies Redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+/* Layout: a review page; each company is shown as one full product screen in a browser frame, picked by tabs. */
+:root {
+  --page: #eceef1; --page-ink: #1b1f27; --page-muted: #5d6573; --page-line: #d6dae0; --page-accent: #1b1f27;
+  --font-ui: "Inter", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--page-ink); font: 14px/1.45 var(--font-ui); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; }
+.wrap { max-width: 1480px; margin: 0 auto; display: grid; gap: 18px; }
+.intro h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.01em; text-wrap: balance; }
+.intro p { margin: 0; color: var(--page-muted); max-width: 75ch; }
+.switch { display: flex; flex-wrap: wrap; gap: 6px; }
+.switch button { border: 1px solid var(--page-line); background: #fff; border-radius: 8px; padding: 8px 14px; font: 600 13.5px var(--font-ui); color: var(--page-ink); cursor: pointer; }
+.switch button[aria-selected="true"] { background: var(--page-accent); border-color: var(--page-accent); color: #fff; }
+.switch button:focus-visible { outline: 2px solid #3b6fd8; outline-offset: 2px; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.notes div { background: #fff; border: 1px solid var(--page-line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.notes b { display: block; margin-bottom: 4px; font-size: 13px; }
+.notes p { margin: 0; color: var(--page-muted); font-size: 13px; }
+.frame-scroll { overflow-x: auto; border-radius: 12px; box-shadow: 0 1px 0 var(--page-line), 0 20px 50px rgba(20, 26, 38, 0.14); }
+.frame { min-width: 1360px; background: #fff; border-radius: 12px; overflow: hidden; }
+.chrome { height: 36px; background: #f3f4f6; border-bottom: 1px solid #e3e5e9; display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+.chrome i { width: 11px; height: 11px; border-radius: 50%; background: #d9dce1; display: block; }
+.chrome span { margin-left: 18px; background: #fff; border: 1px solid #e3e5e9; border-radius: 6px; padding: 3px 12px; font-size: 12px; color: #6a7280; width: 380px; }
+.screen { height: 860px; display: none; }
+.screen.on { display: grid; }
+svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
+
+/* ============ shared app atoms (each screen sets its own tokens) ============ */
+.app { font-family: var(--f); color: var(--ink); background: var(--bg); grid-template-columns: 232px minmax(0, 1fr); min-height: 0; }
+.nav { background: var(--nav); color: var(--nav-ink); display: flex; flex-direction: column; padding: 14px 10px; gap: 2px; min-height: 0; border-right: 1px solid var(--nav-line); }
+.org { display: flex; align-items: center; gap: 10px; padding: 6px 8px 14px; }
+.org .mark { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex: none; }
+.org b { display: block; font-size: 14px; color: var(--nav-strong); }
+.org small { display: block; font-size: 12px; opacity: 0.7; }
+.org svg.chev { margin-left: auto; opacity: 0.6; }
+.nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; color: inherit; text-decoration: none; font-size: 13.5px; }
+.nav a.on { background: var(--nav-on); color: var(--nav-strong); font-weight: 600; }
+.nav a .n { margin-left: auto; font-size: 11.5px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--nav-count); color: var(--nav-count-ink); line-height: 18px; }
+.nav h6 { margin: 14px 10px 4px; font-size: 11.5px; font-weight: 600; opacity: 0.6; letter-spacing: 0.02em; }
+.nav .foot { margin-top: auto; padding: 10px; font-size: 11px; opacity: 0.55; line-height: 1.4; }
+.nav .me { display: flex; align-items: center; gap: 10px; padding: 8px; border-top: 1px solid var(--nav-line); margin-top: 8px; }
+.av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+.me b { display: block; font-size: 13px; color: var(--nav-strong); }
+.me small { display: block; font-size: 11.5px; opacity: 0.7; }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.bar { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--line); background: var(--surface); flex: none; }
+.bar h1 { margin: 0; font-size: 17px; font-weight: 650; }
+.crumb { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.search { margin-left: auto; white-space: nowrap; overflow: hidden; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: 300px; color: var(--muted); font-size: 13px; background: var(--bg); }
+.search kbd { margin-left: auto; font: 11px var(--font-ui); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; background: var(--surface); }
+.icon-btn { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); position: relative; }
+.icon-btn .dot { position: absolute; top: 7px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); border: 2px solid var(--surface); }
+.test { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--test-bg); color: var(--test-ink); }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: var(--surface); border-radius: 8px; padding: 6px 12px; font: 600 13px var(--f); color: var(--ink); white-space: nowrap; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.p-grey { background: #eef0f3; color: #4f5866; } .p-green { background: #e3f4ea; color: #1b7a49; } .p-amber { background: #fff2d6; color: #8a5a00; } .p-red { background: #fde9e7; color: #b42318; } .p-blue { background: #e7eefc; color: #2852b0; } .p-violet { background: #f0eafc; color: #6b3fb8; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.card-h { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; }
+.card-h h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.card-h .btn { margin-left: auto; }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.t th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--th); white-space: nowrap; }
+.t td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+.t tr.sel td { background: var(--sel); }
+.t .r { text-align: right; }
+
+/* ============ Larkspur: resident portal ============ */
+#larkspur { --f: "Hanken Grotesk", sans-serif; --serif: "Newsreader", Georgia, serif; --bg: #f4f5f2; --surface: #fff; --ink: #1f2b40; --muted: #687184; --line: #e3e5e0; --line-2: #cfd3cc; --th: #fafbf9; --sel: #f1f4fb; --accent: #3a56a5; --on-accent: #fff; --danger: #c2412c; --nav: #fff; --nav-ink: #4a5468; --nav-strong: #1f2b40; --nav-on: #eef1f9; --nav-line: #e3e5e0; --nav-count: #3a56a5; --nav-count-ink: #fff; --test-bg: #fff3cf; --test-ink: #7a5800; }
+#larkspur .app2 { display: grid; grid-template-columns: minmax(0, 1fr) 400px; min-height: 0; flex: 1; }
+#larkspur .home { padding: 24px 28px; overflow: hidden; display: grid; gap: 16px; align-content: start; }
+#larkspur .hello h2 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.015em; }
+#larkspur .hello p { margin: 2px 0 0; color: var(--muted); }
+#larkspur .row { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+.bal { padding: 18px 20px; display: grid; gap: 12px; }
+.bal .amt { font-size: 34px; font-weight: 650; letter-spacing: -0.02em; }
+.bal .split { display: flex; gap: 22px; font-size: 13px; color: var(--muted); }
+.bal .split b { display: block; color: var(--ink); font-size: 13.5px; }
+.lease { padding: 18px 20px; display: grid; gap: 10px; }
+.lease .unit { display: flex; gap: 12px; align-items: center; }
+.lease .unit .ph { width: 56px; height: 56px; border-radius: 10px; background: linear-gradient(160deg, #c9d3c0, #8ea08a); display: grid; place-items: center; color: #fff; }
+.lease dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; font-size: 13px; }
+.lease dt { color: var(--muted); } .lease dd { margin: 0; font-weight: 600; }
+.renew { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: #eef1f9; font-size: 13px; }
+.renew .btn { margin-left: auto; }
+.req { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 13px; }
+.req .ic { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--bg); color: var(--muted); }
+.req b { display: block; font-size: 13.5px; }
+.req .pill { margin-left: auto; }
+.assist { border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
+.assist-h { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.assist-h .mk { width: 28px; height: 28px; border-radius: 8px; background: #22304a; display: grid; place-items: center; }
+.assist-h b { font-size: 14px; } .assist-h small { display: block; color: var(--muted); font-size: 12px; }
+.thread { padding: 18px; display: grid; gap: 14px; align-content: start; flex: 1; overflow: hidden; }
+.qb { justify-self: end; background: #eef1f9; padding: 9px 13px; border-radius: 14px 14px 4px 14px; max-width: 85%; font-size: 13.5px; }
+.ab { font-family: var(--serif); font-size: 16px; line-height: 1.55; }
+.ab sup { font: 600 10.5px var(--f); background: #e3e9f8; color: #2d4585; border-radius: 4px; padding: 1px 5px; margin-left: 2px; }
+.src { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; background: #fdfcf9; }
+.src b { font-size: 12.5px; } .src q { font-family: var(--serif); font-size: 14px; color: #2b3445; }
+.src q mark { background: linear-gradient(transparent 15%, #fbe38e 15%, #fbe38e 85%, transparent 85%); }
+.abst { border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 13px; display: grid; gap: 8px; }
+.abst .who { display: flex; gap: 10px; align-items: center; }
+.compose { margin: 0 14px 14px; border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13.5px; }
+.compose .btn { margin-left: auto; }
+
+/* ============ Kestrel: ops inbox ============ */
+#kestrel { --f: "Archivo", sans-serif; --bg: #f3f4f6; --surface: #fff; --ink: #18212b; --muted: #6b7684; --line: #e3e6ea; --line-2: #cbd1d8; --th: #f8f9fa; --sel: #eef3fb; --accent: #1c2731; --on-accent: #fff; --danger: #d92d20; --nav: #1c2731; --nav-ink: #b9c3cd; --nav-strong: #fff; --nav-on: rgba(255,255,255,.1); --nav-line: rgba(255,255,255,.08); --nav-count: #f2b33d; --nav-count-ink: #1c2731; --test-bg: #fff2d6; --test-ink: #8a5a00; }
+#kestrel .inbox { display: grid; grid-template-columns: 360px minmax(0, 1fr) 340px; flex: 1; min-height: 0; }
+.list { border-right: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
+.list-h { display: flex; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.list-h span { font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 6px; color: var(--muted); }
+.list-h span.on { background: var(--bg); color: var(--ink); }
+.msg { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 10px; padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.msg.on { background: var(--sel); box-shadow: inset 3px 0 0 #2852b0; }
+.msg .lg { width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; font-size: 11px; font-weight: 700; grid-row: span 3; }
+.msg b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg time { color: var(--muted); font-size: 12px; text-align: right; }
+.msg .sub { grid-column: 2 / 4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #3c4653; }
+.msg .meta { grid-column: 2 / 4; display: flex; gap: 6px; align-items: center; }
+.msg .meta .sla { margin-left: auto; font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.msg .meta .sla.late { color: var(--danger); font-weight: 600; }
+.conv { display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+.conv-h { display: flex; align-items: center; gap: 10px; padding: 12px 22px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.conv-h h2 { margin: 0; font-size: 16px; font-weight: 650; font-stretch: 105%; }
+.conv-h .btn { margin-left: 0; }
+.conv-h .acts { margin-left: auto; display: flex; gap: 6px; }
+.conv-b { padding: 18px 22px; display: grid; gap: 14px; align-content: start; overflow: hidden; flex: 1; }
+.mail { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; font-size: 13.5px; }
+.mail .from { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.mail .from small { color: var(--muted); }
+.mail .from time { margin-left: auto; color: var(--muted); font-size: 12px; }
+.mail p { margin: 0 0 8px; line-height: 1.55; }
+.draft { background: var(--surface); border: 1px solid #d9c38a; border-radius: 10px; overflow: hidden; }
+.draft-h { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #fffaeb; border-bottom: 1px solid #f0e2b8; font-size: 12.5px; }
+.draft-h b { font-size: 13px; }
+.draft-h .steps { margin-left: auto; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.trace { display: grid; gap: 2px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: #3c4653; background: #fcfcfd; }
+.trace div { display: flex; gap: 8px; align-items: center; }
+.trace code { font: 600 11.5px ui-monospace, Menlo, monospace; color: #2852b0; }
+.draft-b { padding: 12px 14px; font-size: 13.5px; line-height: 1.55; }
+.draft-b p { margin: 0 0 8px; }
+.draft-f { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); align-items: center; }
+.draft-f .btn.primary { background: #1b7a49; border-color: #1b7a49; }
+.draft-f small { margin-left: auto; color: var(--muted); }
+.ctx { border-left: 1px solid var(--line); background: var(--surface); padding: 16px; display: grid; gap: 14px; align-content: start; overflow: hidden; }
+.ctx h4 { margin: 0 0 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.kv { display: grid; grid-template-columns: 100px 1fr; gap: 6px 10px; font-size: 13px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; font-weight: 500; }
+.tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; font-size: 12.5px; }
+.tl li { position: relative; padding: 0 0 12px 18px; border-left: 2px solid var(--line); margin-left: 5px; }
+.tl li::before { content: ""; position: absolute; left: -6px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid #2852b0; }
+.tl li.warn::before { border-color: #d98a00; background: #fff2d6; }
+.tl li:last-child { border-left-color: transparent; }
+.tl b { display: block; font-size: 12.5px; } .tl span { color: var(--muted); }
+.chg { border: 1px solid #d9c38a; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; display: grid; gap: 6px; background: #fffdf6; }
+.chg del { color: #b42318; } .chg ins { text-decoration: none; color: #1b7a49; font-weight: 600; }
+
+/* ============ Tallyhouse: bills ============ */
+#tally { --f: "Instrument Sans", sans-serif; --bg: #f5f7f6; --surface: #fff; --ink: #142520; --muted: #6c7a74; --line: #e2e7e4; --line-2: #c9d1cd; --th: #fafbfa; --sel: #eef7f2; --accent: #0b6e4f; --on-accent: #fff; --danger: #c2412c; --nav: #0f3b2e; --nav-ink: #a9c3b7; --nav-strong: #fff; --nav-on: rgba(255,255,255,.1); --nav-line: rgba(255,255,255,.08); --nav-count: #f5c45a; --nav-count-ink: #0f3b2e; --test-bg: #fff3cf; --test-ink: #7a5800; }
+#tally .work { display: grid; grid-template-columns: minmax(0, 1fr) 520px; flex: 1; min-height: 0; }
+.billsw { padding: 18px 22px; display: grid; gap: 12px; align-content: start; overflow: hidden; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.kpi { padding: 12px 14px; }
+.kpi small { color: var(--muted); font-size: 12px; display: block; }
+.kpi b { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+.kpi span { font-size: 12px; color: var(--muted); margin-left: 6px; }
+.tabsrow { display: flex; align-items: center; gap: 6px; }
+.tabsrow .tab { font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 7px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.tabsrow .tab.on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.tabsrow .tab em { font-style: normal; font-size: 11.5px; padding: 0 6px; border-radius: 999px; background: #fff2d6; color: #8a5a00; }
+.tabsrow .right { margin-left: auto; display: flex; gap: 6px; }
+.fwd { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); padding: 8px 12px; border: 1px dashed var(--line-2); border-radius: 8px; background: var(--surface); }
+.fwd code { color: var(--ink); font: 600 12px ui-monospace, Menlo, monospace; }
+.vlogo { width: 24px; height: 24px; border-radius: 6px; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; margin-right: 8px; vertical-align: middle; }
+.conf { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.conf i { width: 36px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; display: block; }
+.conf i b { display: block; height: 100%; background: #0b6e4f; }
+.conf.low i b { background: #d98a00; }
+.drawer { border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
+.drawer-h { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.drawer-h h2 { margin: 0; font-size: 15px; font-weight: 650; }
+.drawer-b { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; padding: 14px 16px; overflow: hidden; flex: 1; align-content: start; }
+.docthumb { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 12px 10px; font: 7px/1.5 Georgia, serif; color: #333; height: 270px; overflow: hidden; position: relative; }
+.docthumb .hl { position: absolute; left: 92px; right: 8px; height: 13px; border: 1.5px solid #d98a00; background: rgba(217,138,0,.1); border-radius: 2px; }
+.flag { background: #fff7e6; border: 1px solid #f1d58c; border-radius: 8px; padding: 9px 11px; font-size: 12.5px; color: #7a4d00; display: grid; gap: 3px; grid-column: 1 / -1; }
+.fl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+.fld { display: grid; gap: 3px; font-size: 12px; }
+.fld span { color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; }
+.fld div { border: 1px solid var(--line-2); border-radius: 7px; padding: 6px 9px; font-size: 13px; color: var(--ink); }
+.fld.bad div { border-color: #e0a43a; background: #fffaf0; }
+.lines2 { grid-column: 1 / -1; }
+.drawer-f { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.drawer-f .muted { margin-right: auto; font-size: 12.5px; align-self: center; }
+
+/* ============ Fernhill: practice management ============ */
+#fern { --f: "Figtree", sans-serif; --disp: "Bricolage Grotesque", sans-serif; --bg: #f6f5f8; --surface: #fff; --ink: #221a28; --muted: #7b7283; --line: #e7e3ea; --line-2: #d3ccd8; --th: #faf9fb; --sel: #f6eef4; --accent: #7a3567; --on-accent: #fff; --danger: #c2412c; --nav: #2b1e33; --nav-ink: #c9bdd0; --nav-strong: #fff; --nav-on: rgba(255,255,255,.1); --nav-line: rgba(255,255,255,.08); --nav-count: #e7b9da; --nav-count-ink: #2b1e33; --test-bg: #f6eaf3; --test-ink: #7a3567; }
+#fern .cal-wrap { display: grid; grid-template-columns: 236px minmax(0, 1fr) 320px; flex: 1; min-height: 0; }
+.minical { border-right: 1px solid var(--line); background: var(--surface); padding: 14px; display: grid; gap: 16px; align-content: start; }
+.mc-h { display: flex; justify-content: space-between; font-weight: 600; font-size: 13.5px; }
+.mc { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 12px; }
+.mc span { padding: 4px 0; border-radius: 6px; }
+.mc .h { color: var(--muted); font-size: 11px; }
+.mc .o { color: #c3bcc9; }
+.mc .on { background: var(--accent); color: #fff; font-weight: 600; }
+.mc .tdy { box-shadow: inset 0 0 0 1px var(--accent); }
+.staff { display: grid; gap: 6px; font-size: 13px; }
+.staff label { display: flex; align-items: center; gap: 8px; }
+.staff i { width: 12px; height: 12px; border-radius: 3px; display: block; }
+.grid-cal { display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
+.gc-h { display: grid; grid-template-columns: 56px repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+.gc-h div { padding: 10px 10px; font-size: 13px; border-left: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+.gc-h div small { display: block; color: var(--muted); font-size: 11.5px; }
+.gc-b { display: grid; grid-template-columns: 56px repeat(4, 1fr); position: relative; flex: 1; overflow: hidden; }
+.gc-t { position: relative; }
+.gc-t span { position: absolute; right: 8px; font-size: 11px; color: var(--muted); transform: translateY(-50%); }
+.gc-col { position: relative; border-left: 1px solid var(--line); background: repeating-linear-gradient(to bottom, transparent 0 63px, var(--line) 63px 64px); }
+.gc-col .lunch { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(-45deg, #faf8fb 0 6px, #f2eff4 6px 12px); }
+.ap { position: absolute; left: 4px; right: 4px; border-radius: 6px; padding: 4px 8px; font-size: 12px; line-height: 1.3; overflow: hidden; border-left: 3px solid; }
+.ap b { display: flex; gap: 5px; align-items: center; font-weight: 600; }
+.ap span { color: #4c4453; display: block; }
+.ap svg.lucide { width: 12px; height: 12px; }
+.c1 { background: #e9f0fb; border-color: #3f6fc4; } .c2 { background: #e8f3ec; border-color: #2f8a57; } .c3 { background: #fbeee3; border-color: #c46a1e; } .c4 { background: #f3e9f1; border-color: #8a3b74; }
+.ap.new { box-shadow: 0 0 0 2px #8a3b74; }
+.now { position: absolute; left: 56px; right: 0; height: 2px; background: #d92d20; }
+.now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #d92d20; }
+.detail { border-left: 1px solid var(--line); background: var(--surface); padding: 16px; display: grid; gap: 14px; align-content: start; overflow: hidden; }
+.detail h3 { margin: 0; font-family: var(--disp); font-size: 18px; }
+.toast { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: #2b1e33; color: #f1e9f4; font-size: 12.5px; }
+.toast b { color: #fff; display: block; }
+.integr { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 8px; font-size: 12.5px; }
+.integr .row1 { display: flex; align-items: center; gap: 8px; }
+.integr code { font: 11.5px ui-monospace, Menlo, monospace; background: var(--bg); border: 1px solid var(--line); padding: 4px 8px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.perm { display: flex; justify-content: space-between; align-items: center; }
+.sw { width: 28px; height: 16px; border-radius: 999px; background: var(--accent); position: relative; }
+.sw::after { content: ""; position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+.sw.off { background: var(--line-2); } .sw.off::after { right: auto; left: 2px; }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Redesign: each company as a real product</h1>
+    <p>The AI is now one feature inside a complete app, the way a client would actually use it: full navigation, real account data, search, filters and standard controls. The "Sandbox" pills, sample-file buttons and explainer text are gone. Sample data is marked the way Stripe does it, as a "Test data" workspace label.</p>
+  </header>
+
+  <div class="switch" role="tablist" aria-label="Company">
+    <button role="tab" aria-selected="true" data-s="larkspur">Larkspur, resident portal</button>
+    <button role="tab" aria-selected="false" data-s="kestrel">Kestrel, ops inbox</button>
+    <button role="tab" aria-selected="false" data-s="tally">Tallyhouse, bills</button>
+    <button role="tab" aria-selected="false" data-s="fern">Fernhill, schedule</button>
+  </div>
+
+  <div class="frame-scroll"><div class="frame">
+    <div class="chrome"><i></i><i></i><i></i><span id="url">portal.larkspurrow.app/home</span></div>
+
+    <!-- ======================= LARKSPUR ======================= -->
+    <section class="screen app on" id="larkspur">
+      <nav class="nav">
+        <div class="org"><div class="mark" style="background:#22304a"><svg width="18" height="18" viewBox="0 0 32 32"><g fill="#8fa8e8"><ellipse cx="16" cy="8" rx="3.4" ry="3.8"/><ellipse cx="11.8" cy="14" rx="3.4" ry="3.8"/><ellipse cx="20.2" cy="14" rx="3.4" ry="3.8"/><ellipse cx="16" cy="20" rx="3.4" ry="3.8"/></g><rect x="15" y="22" width="2" height="8" rx="1" fill="#b9c9a6"/></svg></div><div><b>Larkspur Row</b><small>410 Larkspur Row, Apt 4C</small></div></div>
+        <a class="on"><i data-lucide="home"></i>Home</a>
+        <a><i data-lucide="credit-card"></i>Payments</a>
+        <a><i data-lucide="wrench"></i>Maintenance<span class="n">2</span></a>
+        <a><i data-lucide="file-text"></i>Lease and documents</a>
+        <a><i data-lucide="message-square"></i>Messages</a>
+        <a><i data-lucide="package"></i>Packages<span class="n">1</span></a>
+        <a><i data-lucide="calendar-days"></i>Amenity booking</a>
+        <a><i data-lucide="car"></i>Parking and guests</a>
+        <h6>Help</h6>
+        <a><i data-lucide="sparkles"></i>Ask Larkspur</a>
+        <a><i data-lucide="phone"></i>Contact the office</a>
+        <div class="foot">Larkspur Row is a fictional company. Portfolio project by Promise Okafor.</div>
+        <div class="me"><span class="av" style="background:#e9eefb;color:#2d4585">MO</span><div><b>Maya Ortiz</b><small>Resident</small></div></div>
+      </nav>
+      <div class="main">
+        <div class="bar"><h1>Home</h1><span class="test">Test data</span><div class="search"><i data-lucide="search"></i>Search payments, requests, documents<kbd>⌘K</kbd></div><span class="icon-btn"><i data-lucide="bell"></i><span class="dot"></span></span></div>
+        <div class="app2">
+          <div class="home">
+            <div class="hello"><h2>Good afternoon, Maya</h2><p>Your December rent is due in 5 days. Autopay is off.</p></div>
+            <div class="row">
+              <div class="card bal">
+                <div class="muted" style="font-size:13px">Balance due Dec 1</div>
+                <div class="amt num">$2,185.00</div>
+                <div class="split"><div><b class="num">$2,050.00</b>Rent</div><div><b class="num">$65.00</b>Water, sewer, trash</div><div><b class="num">$35.00</b>Pet rent (Miso)</div><div><b class="num">$35.00</b>Parking space 2</div></div>
+                <div style="display:flex;gap:8px"><span class="btn primary"><i data-lucide="credit-card"></i>Pay rent</span><span class="btn">Set up autopay</span><span class="btn ghost">View ledger</span></div>
+              </div>
+              <div class="card lease">
+                <div class="unit"><div class="ph"><i data-lucide="building-2"></i></div><div><b style="font-size:15px">Apartment 4C</b><div class="muted" style="font-size:13px">2 bed, 1 bath, 870 sq ft</div></div></div>
+                <dl><dt>Lease</dt><dd>Sep 1, 2026 to Aug 31, 2027</dd><dt>Monthly rent</dt><dd class="num">$2,050.00</dd><dt>Deposit held</dt><dd class="num">$2,050.00</dd><dt>Renters insurance</dt><dd>Active until Aug 2027</dd></dl>
+              </div>
+            </div>
+            <div class="row">
+              <div class="card">
+                <div class="card-h"><h3>Maintenance requests</h3><span class="btn"><i data-lucide="plus"></i>New request</span></div>
+                <div class="req"><span class="ic"><i data-lucide="droplets"></i></span><div><b>Kitchen sink leaking under cabinet</b><span class="muted">#4821, submitted Nov 24, tech visit Nov 27, 10 am to 12 pm</span></div><span class="pill p-blue">Scheduled</span></div>
+                <div class="req"><span class="ic"><i data-lucide="lightbulb"></i></span><div><b>Bathroom fan making noise</b><span class="muted">#4790, submitted Nov 18</span></div><span class="pill p-amber">Parts ordered</span></div>
+                <div class="req"><span class="ic"><i data-lucide="key-round"></i></span><div><b>Replace mailbox key</b><span class="muted">#4702, closed Nov 9</span></div><span class="pill p-green">Done</span></div>
+              </div>
+              <div class="card">
+                <div class="card-h"><h3>Recent payments</h3><span class="btn ghost">See all</span></div>
+                <table class="t"><thead><tr><th>Date</th><th>Description</th><th class="r">Amount</th></tr></thead><tbody>
+                  <tr><td>Nov 3</td><td>November rent and fees</td><td class="r num">$2,185.00</td></tr>
+                  <tr><td>Oct 2</td><td>October rent and fees</td><td class="r num">$2,185.00</td></tr>
+                  <tr><td>Sep 18</td><td>Pet fee, Miso</td><td class="r num">$308.70</td></tr>
+                  <tr><td>Sep 1</td><td>September rent and fees</td><td class="r num">$2,185.00</td></tr>
+                </tbody></table>
+              </div>
+            </div>
+          </div>
+          <aside class="assist">
+            <div class="assist-h"><span class="mk"><i data-lucide="sparkles" style="color:#8fa8e8"></i></span><div><b>Ask Larkspur</b><small>Answers from your lease and building policies</small></div><span class="icon-btn" style="margin-left:auto"><i data-lucide="x"></i></span></div>
+            <div class="thread">
+              <div class="qb">If I pay rent on the 4th, is it late?</div>
+              <div class="ab">No. Rent is due on the 1st, but you have a grace period until 11:59 pm on the 5th<sup>1</sup>. A one-time $75 late fee is only added on the 6th<sup>2</sup>.</div>
+              <div class="src"><b>Rent Payment and Fees Policy, section 2</b><q>There is a grace period <mark>until 11:59 pm on the 5th</mark>. Rent paid in the grace period is not late.</q></div>
+              <div class="qb">Can I install a dishwasher myself?</div>
+              <div class="abst"><div>That isn't covered in your lease or our policies, so I won't guess.</div><div class="who"><span class="av" style="background:#e9eefb;color:#2d4585"><i data-lucide="phone" style="width:13px;height:13px"></i></span><div><b>Leasing office</b><div class="muted">(555) 014-2200, Mon to Fri 9 am to 6 pm</div></div><span class="btn" style="margin-left:auto">Message</span></div></div>
+            </div>
+            <div class="compose">Ask about rent, repairs, pets or moving out<span class="btn primary">Ask</span></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= KESTREL ======================= -->
+    <section class="screen app" id="kestrel">
+      <nav class="nav">
+        <div class="org"><div class="mark" style="background:#2a3845"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M5 19 L16 9 L27 13 L18 15 L22 23 L14 17 Z" fill="#f2b33d"/></svg></div><div><b style="font-stretch:112%">Kestrel</b><small>Columbus terminal</small></div><i data-lucide="chevrons-up-down" class="chev"></i></div>
+        <a class="on"><i data-lucide="inbox"></i>Inbox<span class="n">5</span></a>
+        <a><i data-lucide="truck"></i>Loads</a>
+        <a><i data-lucide="map"></i>Tracking</a>
+        <a><i data-lucide="calendar-clock"></i>Appointments</a>
+        <a><i data-lucide="building"></i>Customers</a>
+        <a><i data-lucide="shield-alert"></i>Claims<span class="n">1</span></a>
+        <a><i data-lucide="bar-chart-3"></i>Reports</a>
+        <h6>Inboxes</h6>
+        <a><i data-lucide="at-sign"></i>ops@<span class="n" style="background:rgba(255,255,255,.12);color:#fff">12</span></a>
+        <a><i data-lucide="at-sign"></i>claims@</a>
+        <a><i data-lucide="at-sign"></i>quotes@</a>
+        <h6>Automation</h6>
+        <a><i data-lucide="bot"></i>Ops agent</a>
+        <a><i data-lucide="scroll-text"></i>Audit log</a>
+        <div class="foot">Kestrel Freight Lines is a fictional company. Portfolio project by Promise Okafor.</div>
+        <div class="me"><span class="av" style="background:#2a3845;color:#f2b33d">JK</span><div><b>Jordan Kim</b><small>Dispatcher</small></div></div>
+      </nav>
+      <div class="main">
+        <div class="bar"><h1>ops@kestrelfreight</h1><span class="test">Test data</span><div class="search"><i data-lucide="search"></i>Search PRO, PO, customer, email<kbd>⌘K</kbd></div><span class="icon-btn"><i data-lucide="bell"></i><span class="dot"></span></span></div>
+        <div class="inbox">
+          <div class="list">
+            <div class="list-h"><span class="on">Open 12</span><span>Needs approval 5</span><span>Mine 4</span><span>Done</span><span style="margin-left:auto"><i data-lucide="list-filter"></i></span></div>
+            <div class="msg on"><span class="lg" style="background:#e7eefc;color:#2852b0">BH</span><b>Dana Whitfield, Brightwell</b><time>2:42 pm</time><span class="sub">Where is PO 77120? Our Columbus DC was told...</span><span class="meta"><span class="pill p-amber">Draft ready</span><span class="pill p-grey">KF-48213</span><span class="sla late"><i data-lucide="clock-3" style="width:12px;height:12px"></i>Reply in 18m</span></span></div>
+            <div class="msg"><span class="lg" style="background:#e3f4ea;color:#1b7a49">PF</span><b>Luis Ortega, Pinecrest Foods</b><time>2:30 pm</time><span class="sub">Reefer alarm on our Phoenix load?</span><span class="meta"><span class="pill p-amber">Draft ready</span><span class="pill p-red">Temp alarm</span><span class="sla">42m</span></span></div>
+            <div class="msg"><span class="lg" style="background:#f0eafc;color:#6b3fb8">HC</span><b>Marcus Bell, Harlow Cabinet</b><time>2:05 pm</time><span class="sub">Move Thursday delivery to Friday morning</span><span class="meta"><span class="pill p-amber">2 approvals</span><span class="pill p-grey">KF-48226</span><span class="sla">1h 05m</span></span></div>
+            <div class="msg"><span class="lg" style="background:#fde9e7;color:#b42318">KM</span><b>Kevin Marsh</b><time>1:55 pm</time><span class="sub">Status of KF-48213</span><span class="meta"><span class="pill p-red">Not a customer</span><span class="pill p-amber">Draft ready</span></span></div>
+            <div class="msg"><span class="lg" style="background:#fff2d6;color:#8a5a00">SO</span><b>Priya Raman, Summit Outdoor</b><time>1:30 pm</time><span class="sub">POD for KF-48207</span><span class="meta"><span class="pill p-green">Replied</span><span class="pill p-grey">KF-48207</span></span></div>
+            <div class="msg"><span class="lg" style="background:#e3f4ea;color:#1b7a49">PF</span><b>Luis Ortega, Pinecrest Foods</b><time>12:50 pm</time><span class="sub">Damaged cartons, Las Vegas delivery</span><span class="meta"><span class="pill p-blue">Claim opened</span><span class="pill p-grey">KF-48202</span></span></div>
+            <div class="msg"><span class="lg" style="background:#eef0f3;color:#4f5866">NT</span><b>Ellie Grant, Northfield Tile</b><time>11:15 am</time><span class="sub">Quote: 12 pallets Dallas to Denver</span><span class="meta"><span class="pill p-grey">Routed to sales</span></span></div>
+          </div>
+          <div class="conv">
+            <div class="conv-h"><h2>Where is PO 77120?</h2><span class="pill p-grey">KF-48213</span><div class="acts"><span class="btn"><i data-lucide="user-plus"></i>Assign</span><span class="btn"><i data-lucide="tag"></i>Tag</span><span class="btn"><i data-lucide="check"></i>Close</span></div></div>
+            <div class="conv-b">
+              <div class="mail"><div class="from"><span class="av" style="background:#e7eefc;color:#2852b0">DW</span><div><b>Dana Whitfield</b> <small>dana.whitfield@brightwellhome.example</small></div><time>Today, 2:42 pm</time></div>
+                <p>Hi team,</p><p>Our Columbus DC was told PO 77120 would arrive tomorrow afternoon. The tracking page hasn't moved since this morning. Is it still on time? Our receiving crew needs to know by end of day.</p><p>Thanks,<br>Dana</p></div>
+              <div class="draft">
+                <div class="draft-h"><i data-lucide="bot" style="color:#8a5a00"></i><b>Draft from the ops agent</b><span class="muted">waiting for your approval</span><span class="steps"><i data-lucide="list-checks" style="width:13px;height:13px"></i>4 steps, 6.2 s</span></div>
+                <div class="trace"><div><i data-lucide="check" style="width:13px;height:13px;color:#1b7a49"></i><code>find_customer</code> Brightwell Home Goods, C-1042</div><div><i data-lucide="check" style="width:13px;height:13px;color:#1b7a49"></i><code>get_shipment</code> KF-48213, held at Bowling Green, KY</div><div><i data-lucide="check" style="width:13px;height:13px;color:#1b7a49"></i><code>check_eta</code> At risk, new ETA Fri 3:00 pm EST</div><div><i data-lucide="check" style="width:13px;height:13px;color:#1b7a49"></i><code>propose_shipment_update</code> New delivery window, sent for approval</div></div>
+                <div class="draft-b"><p>Hi Dana,</p><p>PO 77120 (KF-48213) is safe but running late. I-65 northbound closed for ice this morning, so the driver is parked in Bowling Green, KY. The new ETA is Friday around 3:00 pm EST, instead of Thursday 1 to 4 pm.</p><p>We're confirming a Friday 2 to 5 pm window with your receiving desk and will send an update as soon as the truck moves.</p><p>Kestrel Ops</p></div>
+                <div class="draft-f"><span class="btn primary"><i data-lucide="send"></i>Approve and send</span><span class="btn"><i data-lucide="pencil"></i>Edit</span><span class="btn ghost">Discard</span><small>Nothing is sent until you approve</small></div>
+              </div>
+            </div>
+          </div>
+          <aside class="ctx">
+            <div><h4>Shipment</h4><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:15px">KF-48213</b><span class="pill p-amber">Delayed</span></div>
+              <dl class="kv"><dt>PO</dt><dd>PO 77120</dd><dt>Lane</dt><dd>Memphis, TN to Columbus, OH</dd><dt>Equipment</dt><dd>53' dry van, FTL</dd><dt>Load</dt><dd class="num">22 pallets, 38,400 lb</dd><dt>Appointment</dt><dd>Thu 1:00 to 4:00 pm</dd><dt>ETA</dt><dd style="color:#b42318">Fri 3:00 pm EST</dd></dl></div>
+            <div><h4>Tracking</h4><ul class="tl"><li><b>Picked up, Memphis, TN</b><span>Wed 8:20 am, seal 0448127</span></li><li><b>In transit, Nashville, TN</b><span>Wed 9:10 pm</span></li><li class="warn"><b>Held, Bowling Green, KY</b><span>Thu 6:20 am, I-65 closed for ice</span></li></ul></div>
+            <div><h4>Proposed change</h4><div class="chg"><div>Delivery window</div><div><del>Thu 1:00 to 4:00 pm</del></div><div><ins>Fri 2:00 to 5:00 pm</ins></div><div class="muted">Weather hold pushed the ETA past the agreed window.</div><div style="display:flex;gap:6px"><span class="btn primary" style="background:#1b7a49;border-color:#1b7a49">Approve</span><span class="btn">Reject</span></div></div></div>
+            <div><h4>Customer</h4><dl class="kv"><dt>Account</dt><dd>Brightwell Home Goods</dd><dt>Open loads</dt><dd>3</dd><dt>On-time, 90 days</dt><dd>94%</dd></dl></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= TALLYHOUSE ======================= -->
+    <section class="screen app" id="tally">
+      <nav class="nav">
+        <div class="org"><div class="mark" style="background:#1a4d3d"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 9h14M9 9v14M15 9v14M21 9v14M9 15h14M9 21h14" stroke="#7fd1ae" stroke-width="2.4" stroke-linecap="round"/></svg></div><div><b>Greenleaf Family Dental</b><small>Client of Tallyhouse</small></div><i data-lucide="chevrons-up-down" class="chev"></i></div>
+        <a><i data-lucide="layout-dashboard"></i>Overview</a>
+        <a class="on"><i data-lucide="receipt"></i>Bills<span class="n">3</span></a>
+        <a><i data-lucide="shopping-bag"></i>Expenses</a>
+        <a><i data-lucide="store"></i>Vendors</a>
+        <a><i data-lucide="landmark"></i>Bank feeds</a>
+        <a><i data-lucide="book-open"></i>Chart of accounts</a>
+        <a><i data-lucide="file-spreadsheet"></i>Exports</a>
+        <h6>Setup</h6>
+        <a><i data-lucide="workflow"></i>Rules</a>
+        <a><i data-lucide="mail"></i>Email forwarding</a>
+        <a><i data-lucide="settings"></i>Settings</a>
+        <div class="foot">Tallyhouse Accounting is a fictional company. Portfolio project by Promise Okafor.</div>
+        <div class="me"><span class="av" style="background:#1a4d3d;color:#7fd1ae">SW</span><div><b>Sam Whitaker</b><small>Bookkeeper</small></div></div>
+      </nav>
+      <div class="main">
+        <div class="bar"><h1>Bills</h1><span class="test">Test data</span><div class="search"><i data-lucide="search"></i>Search vendor, bill number, amount<kbd>⌘K</kbd></div><span class="btn primary"><i data-lucide="upload"></i>Upload bills</span></div>
+        <div class="work">
+          <div class="billsw">
+            <div class="kpis"><div class="card kpi"><small>To review</small><b class="num">3</b><span>$1,519.30</span></div><div class="card kpi"><small>Ready to export</small><b class="num">12</b><span>$9,842.15</span></div><div class="card kpi"><small>Due in 7 days</small><b class="num">5</b><span>$4,120.00</span></div><div class="card kpi"><small>Read automatically, Nov</small><b class="num">41 of 47</b></div></div>
+            <div class="tabsrow"><span class="tab on">To review <em>3</em></span><span class="tab">Ready 12</span><span class="tab">Exported 48</span><span class="tab">All</span><div class="right"><span class="btn"><i data-lucide="list-filter"></i>Filter</span><span class="btn"><i data-lucide="download"></i>Export CSV</span></div></div>
+            <div class="fwd"><i data-lucide="mail"></i>Bills emailed to <code>greenleaf@bills.tallyhouse.app</code> are read automatically.</div>
+            <div class="card" style="overflow:hidden">
+              <table class="t"><thead><tr><th>Vendor</th><th>Bill</th><th>Date</th><th>Due</th><th class="r">Amount</th><th>Read</th><th>Status</th></tr></thead><tbody>
+                <tr class="sel"><td><span class="vlogo" style="background:#e3f4ea;color:#2f6b3a">MR</span>Maple &amp; Rowe Plumbing</td><td>1187</td><td>Nov 18</td><td>Dec 2</td><td class="r num">$1,248.00</td><td><span class="conf"><i><b style="width:96%"></b></i>96%</span></td><td><span class="pill p-amber">Totals don't match</span></td></tr>
+                <tr><td><span class="vlogo" style="background:#eef0f3;color:#444">CD</span>Coastline Dental Supply</td><td>CDS-55102</td><td>Nov 16</td><td class="muted">Missing</td><td>Clinical supplies</td><td class="r num">$267.30</td><td><span class="conf low"><i><b style="width:71%"></b></i>71%</span></td><td><span class="pill p-amber">Hard to read</span></td></tr>
+                <tr><td><span class="vlogo" style="background:#fbeee3;color:#9a4b10">MC</span>Metro Cab Co.</td><td class="muted">Receipt</td><td>Nov 21</td><td class="muted">Paid</td><td>Travel</td><td class="r num">$48.60</td><td><span class="conf low"><i><b style="width:64%"></b></i>64%</span></td><td><span class="pill p-amber">Faded total</span></td></tr>
+                <tr><td><span class="vlogo" style="background:#e7eefc;color:#1d4e89">BO</span>Brightline Office Supply</td><td>INV-20931</td><td>Nov 12</td><td>Dec 12</td><td class="r num">$594.94</td><td><span class="conf"><i><b style="width:98%"></b></i>98%</span></td><td><span class="pill p-green">Ready</span></td></tr>
+                <tr><td><span class="vlogo" style="background:#e6f4f1;color:#0f766e">ND</span>Nordlicht Design GmbH</td><td>RE-2026-0418</td><td>Nov 14</td><td>Nov 28</td><td class="r num">€4,393.30</td><td><span class="conf"><i><b style="width:97%"></b></i>97%</span></td><td><span class="pill p-green">Ready</span></td></tr>
+                <tr><td><span class="vlogo" style="background:#f0eafc;color:#6b3fb8">CV</span>Cloudvane Software</td><td>CV-88412</td><td>Nov 3</td><td class="muted">Paid</td><td>Software</td><td class="r num">$1,680.00</td><td><span class="conf"><i><b style="width:99%"></b></i>99%</span></td><td><span class="pill p-green">Ready</span></td></tr>
+                <tr><td><span class="vlogo" style="background:#fde9e7;color:#b42318">HS</span>Harbor Street Cafe</td><td class="muted">Receipt</td><td>Nov 20</td><td class="muted">Paid</td><td>Meals</td><td class="r num">$84.75</td><td><span class="conf"><i><b style="width:94%"></b></i>94%</span></td><td><span class="pill p-green">Ready</span></td></tr>
+              </tbody></table>
+            </div>
+          </div>
+          <aside class="drawer">
+            <div class="drawer-h"><span class="vlogo" style="background:#e3f4ea;color:#2f6b3a">MR</span><h2>Maple &amp; Rowe Plumbing, bill 1187</h2><span class="icon-btn" style="margin-left:auto"><i data-lucide="x"></i></span></div>
+            <div class="drawer-b">
+              <div class="flag"><b>Totals don't match</b>The lines add up to $1,284.00, but the bill says the subtotal is $1,248.00. Looks like two digits swapped. Check with the vendor before paying.</div>
+              <div class="docthumb"><b style="font-size:10px;color:#2f6b3a">Maple &amp; Rowe Plumbing</b><br>2207 SE Division St, Portland<br><br><b>INVOICE 1187</b><br>11/18/2026, due 12/02/2026<br><br>Emergency call-out ......... 185.00<br>Drain trap and lines ........ 640.00<br>Labor, 3 hrs @ 125 ......... 375.00<br>Parts and fittings ............. 84.00<br><br>Subtotal ........................... 1,248.00<div class="hl" style="top:168px"></div><br>Tax ...................................... 0.00<br><b>Total due ................... 1,248.00</b></div>
+              <div class="fl-grid">
+                <div class="fld"><span>Vendor <em class="conf" style="font-style:normal"><i><b style="width:99%"></b></i>99%</em></span><div>Maple &amp; Rowe Plumbing</div></div>
+                <div class="fld"><span>Bill number</span><div>1187</div></div>
+                <div class="fld"><span>Bill date</span><div>Nov 18, 2026</div></div>
+                <div class="fld"><span>Due date</span><div>Dec 2, 2026</div></div>
+                <div class="fld"><span>Category</span><div>Repairs and maintenance</div></div>
+                <div class="fld"><span>Currency</span><div>USD</div></div>
+                <div class="fld bad"><span>Subtotal</span><div class="num">1,248.00</div></div>
+                <div class="fld"><span>Total</span><div class="num">1,248.00</div></div>
+              </div>
+              <div class="lines2"><table class="t"><thead><tr><th>Line</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead><tbody><tr><td>Emergency call-out</td><td class="r">1</td><td class="r num">185.00</td><td class="r num">185.00</td></tr><tr><td>Replace drain trap and supply lines</td><td class="r">1</td><td class="r num">640.00</td><td class="r num">640.00</td></tr><tr><td>Labor</td><td class="r">3</td><td class="r num">125.00</td><td class="r num">375.00</td></tr><tr><td>Parts and fittings</td><td class="r">1</td><td class="r num">84.00</td><td class="r num">84.00</td></tr></tbody></table></div>
+            </div>
+            <div class="drawer-f"><span class="muted">Read in 4.1 s</span><span class="btn"><i data-lucide="mail"></i>Ask vendor</span><span class="btn primary">Approve with 1 issue</span></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= FERNHILL ======================= -->
+    <section class="screen app" id="fern">
+      <nav class="nav">
+        <div class="org"><div class="mark" style="background:#3d2c47"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M16 28V6" stroke="#e7b9da" stroke-width="2" stroke-linecap="round"/><path d="M16 10c-3-1-5-.5-7 1 2 1 4 1.2 7 0zm0 5c-3.5-1-6-.5-8.5 1.3 2.5 1.2 5 1.2 8.5-.2zm0 5c-3-1-5-.5-7 1 2 1 4 1.2 7 0zM16 10c3-1 5-.5 7 1-2 1-4 1.2-7 0zm0 5c3.5-1 6-.5 8.5 1.3-2.5 1.2-5 1.2-8.5-.2zm0 5c3-1 5-.5 7 1-2 1-4 1.2-7 0z" fill="#e7b9da"/></svg></div><div><b style="font-family:var(--disp)">Fernhill</b><small>Pearl District clinic</small></div><i data-lucide="chevrons-up-down" class="chev"></i></div>
+        <a class="on"><i data-lucide="calendar"></i>Schedule</a>
+        <a><i data-lucide="users"></i>Patients</a>
+        <a><i data-lucide="clipboard-list"></i>Waitlist<span class="n">4</span></a>
+        <a><i data-lucide="notebook-pen"></i>Charts</a>
+        <a><i data-lucide="wallet"></i>Billing</a>
+        <a><i data-lucide="bar-chart-3"></i>Reports</a>
+        <h6>Settings</h6>
+        <a><i data-lucide="stethoscope"></i>Clinicians and hours</a>
+        <a><i data-lucide="list"></i>Services</a>
+        <a><i data-lucide="plug"></i>Integrations</a>
+        <div class="foot">Fernhill Physiotherapy is a fictional clinic. Portfolio project by Promise Okafor.</div>
+        <div class="me"><span class="av" style="background:#3d2c47;color:#e7b9da">AL</span><div><b>Alex Lee</b><small>Front desk</small></div></div>
+      </nav>
+      <div class="main">
+        <div class="bar"><span class="btn"><i data-lucide="chevron-left"></i></span><span class="btn">Today</span><span class="btn"><i data-lucide="chevron-right"></i></span><h1 style="font-family:var(--disp)">Tuesday, December 1</h1><span class="test">Test data</span><div class="search" style="width:260px"><i data-lucide="search"></i>Find a patient<kbd>⌘K</kbd></div><span class="btn primary"><i data-lucide="plus"></i>Book</span></div>
+        <div class="cal-wrap">
+          <div class="minical">
+            <div><div class="mc-h"><span>December 2026</span><span><i data-lucide="chevron-left"></i><i data-lucide="chevron-right"></i></span></div>
+              <div class="mc" style="margin-top:8px"><span class="h">M</span><span class="h">T</span><span class="h">W</span><span class="h">T</span><span class="h">F</span><span class="h">S</span><span class="h">S</span><span class="o">30</span><span class="on">1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span>22</span><span>23</span><span>24</span><span>25</span><span>26</span><span>27</span><span>28</span><span>29</span><span>30</span><span>31</span><span class="o">1</span><span class="o">2</span><span class="o">3</span></div></div>
+            <div class="staff"><b style="font-size:12px;color:var(--muted)">Clinicians</b><label><i style="background:#3f6fc4"></i>Hannah Ruiz, DPT</label><label><i style="background:#2f8a57"></i>Theo Lindqvist, PT</label><label><i style="background:#c46a1e"></i>Mei Tanaka, DPT</label><label><i style="background:#8a3b74"></i>Jonah Pierce, LMT</label></div>
+            <div class="staff"><b style="font-size:12px;color:var(--muted)">Today</b><div style="display:flex;justify-content:space-between"><span>Booked</span><b>14</b></div><div style="display:flex;justify-content:space-between"><span>Open hours</span><b>9.5</b></div><div style="display:flex;justify-content:space-between"><span>Booked by AI assistants</span><b>2</b></div></div>
+          </div>
+          <div class="grid-cal">
+            <div class="gc-h"><div></div><div><span class="av" style="background:#e9f0fb;color:#3f6fc4">HR</span><span>Hannah Ruiz<small>Sports, knees and ankles</small></span></div><div><span class="av" style="background:#e8f3ec;color:#2f8a57">TL</span><span>Theo Lindqvist<small>Back and neck</small></span></div><div><span class="av" style="background:#fbeee3;color:#c46a1e">MT</span><span>Mei Tanaka<small>Post-surgery rehab</small></span></div><div><span class="av" style="background:#f3e9f1;color:#8a3b74">JP</span><span>Jonah Pierce<small>Not in today</small></span></div></div>
+            <div class="gc-b" id="fgrid"></div>
+          </div>
+          <aside class="detail">
+            <div class="toast"><i data-lucide="sparkles" style="color:#e7b9da"></i><div><b>Claude booked Priya Nair</b>Follow-up with Hannah Ruiz, Tue 4:15 pm. Via the Fernhill MCP connection, 2 min ago.</div></div>
+            <div><h3>Priya Nair</h3><div class="muted" style="font-size:13px">P-003, born Jun 21, 1992, (503) 555-0103</div></div>
+            <dl class="kv"><dt>Service</dt><dd>Follow-up treatment, 30 min</dd><dt>Clinician</dt><dd>Hannah Ruiz, DPT</dd><dt>Time</dt><dd>Tue Dec 1, 4:15 to 4:45 pm</dd><dt>Booked by</dt><dd>Claude (MCP)</dd><dt>Note</dt><dd>Knee pain follow-up</dd></dl>
+            <div style="display:flex;gap:6px"><span class="btn">Reschedule</span><span class="btn">Cancel</span><span class="btn ghost">Open chart</span></div>
+            <div class="integr"><div class="row1"><i data-lucide="plug"></i><b>AI assistants (MCP)</b><span class="pill p-green" style="margin-left:auto">2 connected</span></div><code>https://fernhill.app/mcp/2f1c…a07e</code><div class="perm"><span>Read schedule and patients</span><span class="sw"></span></div><div class="perm"><span>Book and reschedule</span><span class="sw"></span></div><div class="perm"><span>Cancel appointments</span><span class="sw off"></span></div><span class="muted">Settings, Integrations. Every call is checked against clinic hours, lunch and double booking.</span></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </div></div>
+
+  <div class="notes">
+    <div><b>Why ours looked like demos</b><p>Each app was one screen showing only the AI feature, with thin data (8 rows), "Sandbox" and "Try a sample" buttons, explainer paragraphs and hand-drawn icons. Real products wrap the feature in a whole app.</p></div>
+    <div><b>What changes</b><p>Full navigation per company, a real account to look at, search, filters, counts, a standard icon set, denser tables with 20 to 50 rows, and the AI working inside the normal workflow (assistant panel, draft in the thread, review drawer, connected app).</p></div>
+    <div><b>What stays the same</b><p>All the AI work already built: the cited answers and refusals, the agent with approvals and audit log, extraction with checks and review, and the MCP server. Only the screens around them change. Nav items outside the AI flow open real pages with data, never dead links.</p></div>
+  </div>
+</div>
+
+<script>
+const URLS = { larkspur: "portal.larkspurrow.app/home", kestrel: "ops.kestrelfreight.app/inbox/ops", tally: "app.tallyhouse.app/greenleaf/bills", fern: "fernhill.app/schedule/2026-12-01" };
+document.querySelectorAll(".switch button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".switch button").forEach((x) => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("on", s.id === b.dataset.s));
+  document.getElementById("url").textContent = URLS[b.dataset.s];
+}));
+// Fernhill day grid: 8 am to 6 pm, 64px per hour.
+const g = document.getElementById("fgrid"), H = 64, top0 = 8;
+const t = document.createElement("div"); t.className = "gc-t";
+for (let h = 8; h <= 18; h++) { const s = document.createElement("span"); s.style.top = (h - top0) * H + "px"; s.textContent = (h % 12 || 12) + (h < 12 ? " am" : " pm"); t.appendChild(s); }
+g.appendChild(t);
+const appts = [
+  [0, 8, 60, "Olivia Bennett", "Initial assessment", "check-circle"], [0, 9.5, 30, "Ethan Park", "Follow-up", "check-circle"], [0, 10.5, 30, "Marcus Delgado", "Dry needling", "circle-dollar-sign"], [0, 13, 30, "Jack Mitchell", "Follow-up", ""], [0, 14, 30, "Grace Whitfield", "Follow-up", ""], [0, 16.25, 30, "Priya Nair", "Follow-up, via Claude", "sparkles", true],
+  [1, 8.5, 30, "Victor Huang", "Follow-up", "check-circle"], [1, 10, 60, "Ava Richardson", "Initial assessment", "check-circle"], [1, 11, 30, "Kofi Mensah", "Dry needling", ""], [1, 14, 30, "Sam Kowalski", "Follow-up", ""], [1, 15, 30, "Daniel Osei", "Follow-up", ""], [1, 16.5, 20, "Nora Callahan", "Telehealth", "video"],
+  [2, 9, 45, "Oscar Lindgren", "Post-surgery rehab", "check-circle"], [2, 11, 45, "Olivia Bennett", "Post-surgery rehab", ""], [2, 13.5, 60, "Ben Adeyemi", "Initial assessment", "sparkles", true], [2, 15, 30, "Nora Callahan", "Follow-up", ""],
+];
+for (let c = 0; c < 4; c++) {
+  const col = document.createElement("div"); col.className = "gc-col";
+  if (c === 3) col.style.background = "repeating-linear-gradient(-45deg,#f8f6f9 0 6px,#f1eef3 6px 12px)";
+  else { const l = document.createElement("div"); l.className = "lunch"; l.style.top = 4 * H + "px"; l.style.height = H + "px"; col.appendChild(l); }
+  appts.filter((a) => a[0] === c).forEach(([, start, min, who, what, icon, ai]) => {
+    const d = document.createElement("div"); d.className = "ap c" + (ai ? 4 : c + 1) + (ai ? " new" : "");
+    d.style.top = (start - top0) * H + 1 + "px"; d.style.height = (min / 60) * H - 3 + "px";
+    d.innerHTML = `<b>${icon ? `<i data-lucide="${icon}"></i>` : ""}${who}</b>${min >= 45 ? `<span>${what}</span>` : ""}`;
+    col.appendChild(d);
+  });
+  g.appendChild(col);
+}
+const now = document.createElement("div"); now.className = "now"; now.style.top = (14.6 - top0) * H + "px"; g.appendChild(now);
+lucide.createIcons();
+const pick = () => document.querySelector(`.switch button[data-s="${location.hash.slice(1)}"]`)?.click();
+addEventListener("hashchange", pick); pick();
+</script>

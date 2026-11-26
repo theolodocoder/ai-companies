@@ -8,8 +8,10 @@ export const EMBED_DIMS = 768;
 
 /** Thrown when the model quota or the demo's own limits are used up. UI shows "busy, try again". */
 export class BusyError extends Error {
-  constructor(public retryAfterSeconds = 30, message = "busy") {
+  retryAfterSeconds: number;
+  constructor(retryAfterSeconds = 30, message = "busy") {
     super(message);
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 

@@ -7,3 +7,4 @@ node_modules
 .pglite
 next-env.d.ts
 .samples-tmp
+.pgdata

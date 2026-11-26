@@ -6,8 +6,8 @@ const sans = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-sans" });
 const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", style: ["normal", "italic"] });
 
 export const metadata: Metadata = {
-  title: "Help center | Larkspur Row Residential",
-  description: "Answers about your lease, rent, maintenance and building policies, with the exact clause each answer comes from.",
+  title: { default: "Larkspur Row Residential", template: "%s | Larkspur Row" },
+  description: "Resident portal, owner portal and management console for Larkspur Row, with an AI help desk that cites your lease and AI maintenance triage.",
   icons: { icon: "/icon.svg" },
 };
 
