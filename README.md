@@ -4,10 +4,10 @@ Four small AI products, each for a fictional company, built on one shared codeba
 
 | App | Company | The product | The AI and automation |
 | --- | --- | --- | --- |
-| [`apps/helpdesk`](apps/helpdesk) | Larkspur Row Residential, property management | Resident portal, owner portal, management console | Cited answers that refuse instead of guessing, maintenance triage, a knowledge base that grows from unanswered questions, a website widget |
-| [`apps/dispatch`](apps/dispatch) | Kestrel Freight Lines, trucking | Ops console (inbox, loads, tracking, claims, quotes) and customer portal | A tool-using agent that drafts replies, quotes, claims and record changes for approval, auto-drafting on arrival, an email webhook |
-| [`apps/ledger`](apps/ledger) | Tallyhouse Accounting | Firm console for four clients and a client portal | Invoice and receipt extraction with bookkeeping checks, duplicate detection, vendor rules, bank matching, receipt requests, QuickBooks export |
-| [`apps/clinic`](apps/clinic) | Fernhill Physiotherapy | Front desk schedule, patients, waitlist, reports, online booking | An MCP server with enforced permissions, an AI receptionist that uses it, waitlist fill and reminders |
+| [`apps/helpdesk`](apps/helpdesk), [live](https://larkspur-row.vercel.app) | Larkspur Row Residential, property management | Resident portal, owner portal, management console | Cited answers that refuse instead of guessing, maintenance triage, a knowledge base that grows from unanswered questions, a website widget |
+| [`apps/dispatch`](apps/dispatch), [live](https://kestrel-freight-two.vercel.app) | Kestrel Freight Lines, trucking | Ops console (inbox, loads, tracking, claims, quotes) and customer portal | A tool-using agent that drafts replies, quotes, claims and record changes for approval, auto-drafting on arrival, an email webhook |
+| [`apps/ledger`](apps/ledger), [live](https://tallyhouse.vercel.app) | Tallyhouse Accounting | Firm console for four clients and a client portal | Invoice and receipt extraction with bookkeeping checks, duplicate detection, vendor rules, bank matching, receipt requests, QuickBooks export |
+| [`apps/clinic`](apps/clinic), [live](https://fernhill-physio.vercel.app) | Fernhill Physiotherapy | Front desk schedule, patients, waitlist, reports, online booking | An MCP server with enforced permissions, an AI receptionist that uses it, waitlist fill and reminders |
 
 Each app has a README with what it does, how the AI part works, and its checks.
 
