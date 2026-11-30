@@ -30,6 +30,7 @@ brew install postgresql@18 pgvector   # once, on macOS
 npm run db:local                  # local Postgres on :5433 with data in .pgdata. Leave it running.
 npm run db:migrate
 npm run ingest -w helpdesk        # embed the Larkspur documents
+npm run seed -w ledger -- --process   # read the Tallyhouse sample documents with Gemini
 npm run dev -w helpdesk           # http://localhost:4310
 ```
 
