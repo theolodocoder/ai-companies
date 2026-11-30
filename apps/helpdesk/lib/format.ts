@@ -17,6 +17,6 @@ export const URGENCY: Record<string, [string, string]> = { emergency: ["Emergenc
 export const deadline = (d: Date | string | null) => {
   if (!d) return "No deadline";
   const m = Math.round((new Date(d).getTime() - Date.now()) / 60000);
-  const span = (x: number) => (x < 60 ? `${x} min` : x < 1440 ? `${Math.round(x / 60)} h` : `${Math.round(x / 1440)} days`);
+  const span = (x: number) => (x < 60 ? `${x} min` : x < 1440 ? `${Math.round(x / 60)} h` : `${Math.round(x / 1440)} day${Math.round(x / 1440) === 1 ? "" : "s"}`);
   return m >= 0 ? `due in ${span(m)}` : `${span(-m)} overdue`;
 };
